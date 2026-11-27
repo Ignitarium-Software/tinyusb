@@ -24,6 +24,9 @@ PROVIDE(end = _heap_end); /*Symbol for stdlib heap*/
 PROVIDE(__stack = __stdlib_stack); /*Symbol for stdlib stack*/
 /* Define the sections, and where they are mapped in memory */
 
+EXTERN(end)
+EXTERN(_heap_end)
+
 SECTIONS
 {
     .text  (READONLY) : {

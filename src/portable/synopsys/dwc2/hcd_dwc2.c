@@ -612,6 +612,11 @@ static bool channel_xfer_start(dwc2_regs_t* dwc2, uint8_t ch_id) {
     channel->hcdma = (uint32_t)(uintptr_t) edpt->buffer;
 
     if (hcchar_bm->ep_dir == TUSB_DIR_IN) {
+      // Write back any dirty lines covering the buffer before the DMA starts. Otherwise a dirty
+      // line (e.g. from .bss init or neighbouring data sharing the cache line with an unaligned
+      // buffer) may be evicted during the transfer and overwrite the received data in RAM.
+      // The stale clean lines are dropped by the invalidate on transfer completion.
+      hcd_dcache_clean(edpt->buffer, edpt->buflen);
       channel_send_in_token(dwc2, channel);
     } else {
       hcd_dcache_clean(edpt->buffer, edpt->buflen);

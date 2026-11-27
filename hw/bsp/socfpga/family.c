@@ -1,11 +1,41 @@
 #include "bsp/board_api.h"
+#include "socfpga_smmu.h"
 #include "socfpga_console.h"
 #include "socfpga_interrupt.h"
 
 #include "FreeRTOSConfig.h"
 
+#include <stdio.h>
+
+//--------------------------------------------------------------------+
+// setbuf() wrapper (linked with -Wl,--wrap=setbuf, see family.cmake)
+//
+// newlib's printf on an unbuffered (__SNBF) stream uses __sbprintf(), which
+// passes an uninitialised on-stack FILE lock to __retarget_lock_init_recursive.
+// The FreeRTOS wrapper keeps any non-NULL value, so the later lock acquire
+// dereferences stack garbage and crashes. Instead of making stdout
+// unbuffered, give it a 1-byte fully-buffered buffer: every byte is still
+// flushed immediately, but printf takes the normal locked path.
+//--------------------------------------------------------------------+
+void __real_setbuf(FILE *fp, char *buf);
+void __wrap_setbuf(FILE *fp, char *buf);
+
+void __wrap_setbuf(FILE *fp, char *buf) {
+  static char stdout_buf[1];
+
+  if (fp == stdout && buf == NULL) {
+    (void) setvbuf(fp, stdout_buf, _IOFBF, sizeof(stdout_buf));
+    return;
+  }
+
+  __real_setbuf(fp, buf);
+}
+
 void board_init(void) {
   interrupt_init_gic();
+
+  (void) smmu_enable();
+
   (void) console_init(configCONSOLE_UART_ID, "115200-8N1");
 }
 

@@ -174,13 +174,14 @@ if (TARGET socfpga_drivers)
   target_link_libraries(agilex5-tinyusb PRIVATE socfpga_drivers m)
 endif ()
 
+set(TINYUSB_WARNS -Wno-unused-function -Wno-missing-prototypes -Wno-strict-prototypes -Wno-old-style-declaration -Wno-undef -Wno-unused-variable -Wno-redundant-decls)
+
 function(family_configure_host_example TARGET RTOS)
   socfpga_add_sdk()
-  family_configure_common(${TARGET} ${RTOS})
+  #family_configure_common(${TARGET} ${RTOS})
 
   target_sources(${TARGET} PRIVATE
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/family.c
-    ${SOCFPGA_SDK_SOURCE_DIR}/FreeRTOS/portable/GCC/ARM_AARCH64/portStandardLib.c
   )
   target_include_directories(${TARGET} PUBLIC
     ${TINYUSB_TOP}/hw
@@ -199,6 +200,14 @@ function(family_configure_host_example TARGET RTOS)
     SOCFPGA_USB3_SS_PORT=2
   )
 
+  if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    target_compile_options(freertos_socfpga PRIVATE ${DEFAULT_C_FLAGS_DEBUG})
+    target_compile_options(${TARGET} PRIVATE ${DEFAULT_C_FLAGS_DEBUG} ${TINYUSB_WARNS})
+  else ()
+    target_compile_options(freertos_socfpga PRIVATE ${DEFAULT_C_FLAGS_RELEASE})
+    target_compile_options(${TARGET} PRIVATE ${DEFAULT_C_FLAGS_RELEASE} ${TINYUSB_WARNS})
+  endif ()
+
   family_add_tinyusb(${TARGET} OPT_MCU_SOCFPGA)
   socfpga_add_hcd_sources(${TARGET})
   target_link_libraries(${TARGET} PUBLIC
@@ -209,6 +218,13 @@ function(family_configure_host_example TARGET RTOS)
   )
   target_link_options(${TARGET} PRIVATE
     "LINKER:--script=${LD_FILE_GNU}"
+    "LINKER:-Map,${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.map"
+    # Examples call setbuf(stdout, NULL). With full newlib, printf on an
+    # unbuffered stream goes through __sbprintf(), which hands an
+    # uninitialised stack FILE lock to the FreeRTOS __retarget_lock wrappers
+    # and crashes. __wrap_setbuf (family.c) keeps stdout effectively
+    # unbuffered without taking that path.
+    "LINKER:--wrap=setbuf"
   )
 
   family_add_bin_hex(${TARGET})

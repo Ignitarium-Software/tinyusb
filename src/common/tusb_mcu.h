@@ -627,6 +627,7 @@
   #define TUP_USBIP_DWC3
   #define TUP_USBIP_XHCI
   #define TUP_USBIP_DWC2_SOCFPGA
+  #define TUP_DCD_ENDPOINT_MAX    0
   #define CFG_TUSB_MEM_DCACHE_LINE_SIZE_DEFAULT   64
 
 #endif
