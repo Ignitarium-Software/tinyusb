@@ -49,9 +49,10 @@ uint32_t board_button_read(void) {
   return 0;
 }
 
+// Blocks until a byte is received. console_read() returns 0 on success, not a byte count.
 int board_uart_read(uint8_t *buf, int len) {
-  int result = console_read(buf, len);
-  return result > 0 ? result : 0;
+  (void) len;
+  return (console_read(buf, 1) == 0) ? 1 : 0;
 }
 
 int board_uart_write(void const *buf, int len) {

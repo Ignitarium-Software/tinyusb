@@ -42,7 +42,7 @@
 //--------------------------------------------------------------------+
 
 //------------- embedded-cli -------------//
-#define CLI_BUFFER_SIZE     512
+#define CLI_BUFFER_SIZE     1024 // 64-bit targets need ~600 bytes
 #define CLI_RX_BUFFER_SIZE  16
 #define CLI_CMD_BUFFER_SIZE 64
 #define CLI_HISTORY_SIZE    32
@@ -67,8 +67,12 @@ CFG_TUH_MEM_SECTION static struct {
 
 bool cli_init(void);
 
+static TaskHandle_t _app_task; // task running msc_app_task() (CLI)
+
 bool msc_app_init(void)
 {
+  _app_task = xTaskGetCurrentTaskHandle();
+
   for(size_t i=0; i<CFG_TUH_DEVICE_MAX; i++) {
     _disk_busy[i] = false;
   }
@@ -89,14 +93,10 @@ void msc_app_task(void)
     return;
   }
 
-  int ch = board_getchar();
+  int ch = board_getchar(); // blocks until a key is received
   if ( ch > 0 )
   {
-    while( ch > 0 )
-    {
-      embeddedCliReceiveChar(_cli, (char) ch);
-      ch = board_getchar();
-    }
+    embeddedCliReceiveChar(_cli, (char) ch);
     embeddedCliProcess(_cli);
   }
 }
@@ -188,7 +188,11 @@ static void wait_for_disk_io(BYTE pdrv)
 {
   while(_disk_busy[pdrv])
   {
-    tuh_task();
+    if (xTaskGetCurrentTaskHandle() == _app_task) {
+      osal_task_delay(1); // CLI task: usb host task completes the transfer
+    } else {
+      tuh_task();         // usb host task (e.g. f_mount in inquiry callback)
+    }
   }
 }
 

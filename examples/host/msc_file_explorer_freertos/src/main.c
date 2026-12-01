@@ -69,10 +69,12 @@
 //--------------------------------------------------------------------+
 
 #define USBH_STACK_SIZE    (3*configMINIMAL_STACK_SIZE/2) * (CFG_TUSB_DEBUG ? 2 : 1)
+#define MSC_APP_STACK_SIZE (2*configMINIMAL_STACK_SIZE)
 
 void led_blinking_task(void);
 
 static void usb_host_task(void *param);
+static void msc_app_thread(void *param);
 
 /*------------- MAIN -------------*/
 int main(void) {
@@ -81,6 +83,7 @@ int main(void) {
   printf("TinyUSB Host MassStorage Explorer Example\r\n");
 
   xTaskCreate(usb_host_task, "usbd", USBH_STACK_SIZE, NULL, configMAX_PRIORITIES-1, NULL);
+  xTaskCreate(msc_app_thread, "msc_app", MSC_APP_STACK_SIZE, NULL, configMAX_PRIORITIES-2, NULL);
 
   vTaskStartScheduler();
 
@@ -105,16 +108,23 @@ static void usb_host_task(void *param) {
 
   board_init_after_tusb();
 
-  msc_app_init();
-
   // RTOS forever loop
   while (1) {
     // put this thread to waiting state until there is new events
     tuh_task();
+  }
+}
 
-    msc_app_task();
+// MSC application task
+// Mounts/unmounts drives and runs the CLI. All FatFs calls happen in this task;
+// disk I/O waits here while usb_host_task completes the USB transfers.
+static void msc_app_thread(void *param) {
+  (void) param;
 
-    osal_task_delay(10);
+  msc_app_init();
+
+  while (1) {
+    msc_app_task(); // blocks in board_getchar() until a key is received
   }
 }
 
