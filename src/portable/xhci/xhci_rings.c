@@ -11,7 +11,6 @@
 
 #if CFG_TUH_ENABLED && defined(TUP_USBIP_XHCI)
 
-#include <stdlib.h>
 #include "host/hcd.h"
 #include "xhci.h"
 
@@ -38,65 +37,27 @@
  *              Transfer rings are associated with endpoints to carry out transfers.
  */
 
-static int is_ptr_mem_aligned(uint64_t addr, uint32_t byte) {
-  uint64_t fact = 0UL;
+//--------------------------------------------------------------------+
+// Ring memory
+//--------------------------------------------------------------------+
+// The rings are statically allocated in cached memory. The CPU writes back
+// (hcd_dcache_clean) every TRB it produces before ringing a doorbell, and
+// invalidates (hcd_dcache_invalidate) every TRB the controller produces before
+// reading it. Each segment is aligned to its own size, so it never crosses a
+// 64 KB boundary (xHCI 1.2, table 6-1).
+#define XHCI_SEG_ALIGN(trb_len) ((trb_len) * sizeof(xhci_trb_t))
 
-  /* Check if the address is byte aligned or not */
-  switch (byte) {
-    case 8U:
-      fact = 0x7UL;
-      break;
-
-    case 16U:
-      fact = 0xFUL;
-      break;
-
-    case 32U:
-      fact = 0x1FUL;
-      break;
-
-    case 64U:
-      fact = 0x3FUL;
-      break;
-
-    case 128U:
-      fact = 0x7FUL;
-      break;
-
-    default:
-      fact = 0xFFUL;
-      break;
-  }
-
-  if (fact == 0xFFUL) {
-    return ENOMEM;
-  }
-
-  if ((addr & fact) == 0UL) {
-    return 0;
-  }
-
-  return -EIO;
-}
+static xcr_command_ring_t _cmd_ring;
+CFG_TUH_MEM_SECTION static xhci_trb_t _cmd_ring_seg[XHCI_CR_TRB_LEN]
+    TU_ATTR_ALIGNED(XHCI_SEG_ALIGN(XHCI_CR_TRB_LEN));
+CFG_TUH_MEM_SECTION static xhci_trb_t _event_ring_seg[XHCI_EVENT_RING_SEG_LENGTH]
+    TU_ATTR_ALIGNED(XHCI_SEG_ALIGN(XHCI_EVENT_RING_SEG_LENGTH));
+CFG_TUH_MEM_SECTION static xhci_erst_entry_t _erst[XHCI_EVENT_RING_TABLE_SZ] TU_ATTR_ALIGNED(64);
 
 int xhci_crcr_init(xcr_command_ring_t *xcr_ring) {
   volatile xhci_regs_t *xhci = (volatile xhci_regs_t *)(uintptr_t) XHCI_REG_BASE;
 
-  int ret;
-
-  xcr_ring->xcr_dequeue_ptr = allocate_ring_segment(64, XHCI_CR_TRB_LEN);
-  if (xcr_ring->xcr_dequeue_ptr == NULL) {
-    return -ENOMEM;
-  }
-
-  /* memory alignment check */
-  ret = is_ptr_mem_aligned((uint64_t)xcr_ring->xcr_dequeue_ptr, 64U);
-  if (ret != 0) {
-    if (xcr_ring->xcr_dequeue_ptr != NULL) {
-      vPortFree(xcr_ring->xcr_dequeue_ptr);
-    }
-    return ret;
-  }
+  xcr_ring->xcr_dequeue_ptr = init_ring_segment(_cmd_ring_seg, XHCI_CR_TRB_LEN);
 
   xcr_ring->xcr_enqueue_ptr = xcr_ring->xcr_dequeue_ptr;
   xcr_ring->xcr_ccs_flag = XHCI_CR_CCS_FLAG;
@@ -111,7 +72,6 @@ int xhci_crcr_init(xcr_command_ring_t *xcr_ring) {
 }
 
 int init_xhc_event_ring(struct xhci_data *xhci_ptr) {
-  int ret;
   uint64_t ring_addr;
   uint64_t erdp_reg_val;
   uint64_t rt_base_addr;
@@ -128,43 +88,11 @@ int init_xhc_event_ring(struct xhci_data *xhci_ptr) {
           (runtime->erstsz.value & ~(USB3_ERSTSZ_ERS_TABLE_SIZE_MASK)) |
           XHCI_EVENT_RING_TABLE_SZ;
 
-  xer_ring->erst_ptr = (xhci_erst_entry_t *)(uintptr_t) pvPortAlignedAlloc(64,
-          1U * sizeof(xhci_erst_entry_t));
-  if (xer_ring->erst_ptr == NULL) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    return -ENOMEM;
-  }
+  xer_ring->erst_ptr = _erst;
+  tu_memclr(_erst, sizeof(_erst));
 
-  ret = is_ptr_mem_aligned((uint64_t)xer_ring->erst_ptr, 64U);
-  if (ret != 0) {
-    TU_LOG1("Memory alignment error!!!\r\n");
-    if (xer_ring->erst_ptr != NULL) {
-      vPortFree(xer_ring->erst_ptr);
-    }
-    return ret;
-  }
-
-  bzero(xer_ring->erst_ptr, sizeof(xhci_erst_entry_t));
-
-  xer_ring->xer_enqueue_ptr = (xhci_trb_t *)(uintptr_t) pvPortAlignedAlloc(64,
-          XHCI_EVENT_RING_SEG_LENGTH * sizeof(xhci_trb_t));
-
-  if (xer_ring->xer_enqueue_ptr == NULL) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    return -ENOMEM;
-  }
-
-  /* memory alignment check */
-  ret = is_ptr_mem_aligned((uint64_t)xer_ring->xer_enqueue_ptr, 64U);
-  if (ret != 0) {
-    TU_LOG1("Memory alignment error!!!\r\n");
-    if (xer_ring->xer_enqueue_ptr != NULL) {
-      vPortFree(xer_ring->xer_enqueue_ptr);
-    }
-    return ret;
-  }
-  bzero(xer_ring->xer_enqueue_ptr,
-          XHCI_EVENT_RING_SEG_LENGTH * sizeof(xhci_trb_t));
+  xer_ring->xer_enqueue_ptr = _event_ring_seg;
+  tu_memclr(_event_ring_seg, sizeof(_event_ring_seg));
 
   xer_ring->trb_count = XHCI_EVENT_RING_SEG_LENGTH;
 
@@ -172,6 +100,10 @@ int init_xhc_event_ring(struct xhci_data *xhci_ptr) {
   /* number of trbs in the segment */
   xer_ring->erst_ptr->seg_size = XHCI_EVENT_RING_SEG_LENGTH;
   xer_ring->erst_ptr->rsvd = 0U;
+
+  /* write back before programming ERSTBA: the controller fetches the ERST when ERSTBA is written */
+  hcd_dcache_clean(_erst, sizeof(_erst));
+  hcd_dcache_clean(_event_ring_seg, sizeof(_event_ring_seg));
 
   ring_addr = (uint64_t)xer_ring->erst_ptr;
   runtime->erstba_lo.value =
@@ -185,63 +117,28 @@ int init_xhc_event_ring(struct xhci_data *xhci_ptr) {
   runtime->erdp_lo.value = (uint32_t) erdp_reg_val;
   runtime->erdp_hi.value = (uint32_t) (ring_addr >> 32);
 
-  hcd_dcache_clean(xer_ring->erst_ptr,
-          sizeof(xhci_erst_entry_t));
-  hcd_dcache_clean(xer_ring->xer_enqueue_ptr,
-          XHCI_EVENT_RING_SEG_LENGTH * sizeof(xhci_trb_t));
-
   TU_LOG3("Event Ring configured successfully\r\n");
   return 0;
 }
 
-xhci_trb_t *allocate_ring_segment(int req_byte_align, int req_trb_len) {
-  int ret;
-  xhci_trb_t *xtr = NULL;
-  xhci_trb_t *link_trb;
-  uint32_t ring_ctrl_flags = 0U;
+xhci_trb_t *init_ring_segment(xhci_trb_t *seg, uint32_t trb_len) {
+  xhci_trb_t *link_trb = seg + trb_len - 1;
 
-  xtr = (xhci_trb_t *)pvPortAlignedAlloc(req_byte_align,
-          (size_t)req_trb_len * sizeof(xhci_trb_t));
-  if (xtr == NULL) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    return NULL;
-  }
+  tu_memclr(seg, trb_len * sizeof(xhci_trb_t));
 
-  bzero(xtr, (size_t)req_trb_len * sizeof(xhci_trb_t));
-
-  /* memory alignment check */
-  ret = is_ptr_mem_aligned((uint64_t)xtr, (uint32_t)req_byte_align);
-  if (ret != 0) {
-    TU_LOG1("Memory alignment error!!!\r\n");
-    if (xtr != NULL) {
-      vPortFree(xtr);
-    }
-    return NULL;
-  }
-
-  link_trb = xtr + req_trb_len - 1;
-
-  /* link trb points to the first trb of the ring */
-  link_trb->buffer = (uint64_t)(uintptr_t)xtr;
+  /* link trb points to the first trb of the ring, with toggle cycle set */
+  link_trb->buffer = (uint64_t)(uintptr_t)seg;
   link_trb->status = 0U;
+  link_trb->control = (1U << 1) | ((uint32_t) LINK_TRB << 10);
 
-  ring_ctrl_flags |= (1U << 1);
-  ring_ctrl_flags |= ((uint32_t) LINK_TRB << 10);
-  link_trb->control = ring_ctrl_flags;
+  hcd_dcache_clean(seg, trb_len * sizeof(xhci_trb_t));
 
-  hcd_dcache_clean(xtr, (uint32_t) req_trb_len * sizeof(xhci_trb_t));
-
-  return xtr;
+  return seg;
 }
 
-xcr_command_ring_t *alloc_command_ring(void) {
-  xcr_command_ring_t *xcr_ring;
-  xcr_ring = (xcr_command_ring_t *)malloc(sizeof(xcr_command_ring_t));
-  if (xcr_ring == NULL) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    return NULL;
-  }
-  return xcr_ring;
+xcr_command_ring_t *get_command_ring(void) {
+  tu_memclr(&_cmd_ring, sizeof(_cmd_ring));
+  return &_cmd_ring;
 }
 
 int is_link_trb(xhci_trb_t *ptr) {

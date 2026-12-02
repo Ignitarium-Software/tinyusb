@@ -53,37 +53,34 @@
 #include "xhci_context.h"
 #include "host/hcd.h"
 
+//--------------------------------------------------------------------+
+// Context memory
+//--------------------------------------------------------------------+
+// Statically allocated in cached memory (xHCI 1.2, table 6-1: 64-byte aligned,
+// must not cross a page boundary). Each is aligned to a power of two not
+// smaller than its size, so it stays within one 4 KB page.
+// - DCBAA and input context: written by the CPU, read by the controller.
+//   Written back (hcd_dcache_clean) before the controller uses them.
+// - Output context: written by the controller. Invalidated
+//   (hcd_dcache_invalidate) before the CPU reads it.
+// - EP0 transfer ring: see init_ring_segment() and xhci_endpoints.c.
+CFG_TUH_MEM_SECTION static struct xhci_device_context_array _dcbaa TU_ATTR_ALIGNED(2048);
+CFG_TUH_MEM_SECTION static xhci_op_device_context_t _op_ctx TU_ATTR_ALIGNED(2048);
+CFG_TUH_MEM_SECTION static xhci_ip_device_context_t _ip_ctx TU_ATTR_ALIGNED(4096);
+CFG_TUH_MEM_SECTION static xhci_trb_t _ep0_ring[EP_TRB_SEG_LENGTH]
+    TU_ATTR_ALIGNED(EP_TRB_SEG_LENGTH * sizeof(xhci_trb_t));
+
+TU_VERIFY_STATIC(sizeof(_dcbaa) <= 2048, "DCBAA must fit its alignment");
+TU_VERIFY_STATIC(sizeof(_op_ctx) <= 2048, "output context must fit its alignment");
+TU_VERIFY_STATIC(sizeof(_ip_ctx) <= 4096, "input context must fit its alignment");
+
 int alloc_xhci_contexts(struct xhci_data *xhci_ptr) {
-  int ret = 0;
-  xhci_ptr->xcr_ring = alloc_command_ring();
-  if (xhci_ptr->xcr_ring == NULL) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    ret = -ENOMEM;
-  }
+  xhci_ptr->xcr_ring = get_command_ring();
+  (void) alloc_input_device_context(xhci_ptr);
+  (void) alloc_output_device_context(xhci_ptr);
 
-  if (alloc_input_device_context(xhci_ptr) != 0) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    ret = -ENOMEM;
-  }
-
-  if (alloc_output_device_context(xhci_ptr) != 0) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    ret = -ENOMEM;
-  }
-
-  if (ret != 0) {
-    if (xhci_ptr->xcr_ring != NULL) {
-      vPortFree((void *)xhci_ptr->xcr_ring);
-    }
-    if (xhci_ptr->ip_ctx != NULL) {
-      vPortFree((void *)xhci_ptr->ip_ctx);
-    }
-    if (xhci_ptr->op_ctx != NULL) {
-      vPortFree((void *)xhci_ptr->op_ctx);
-    }
-  }
   TU_LOG3("xHCI contexts allocated successfully\r\n");
-  return ret;
+  return 0;
 }
 
 void deallocate_xhci_context(struct xhci_data *xhci_ptr) {
@@ -91,23 +88,18 @@ void deallocate_xhci_context(struct xhci_data *xhci_ptr) {
 
   /* remove the output context address from dcbaa */
   xhci_ptr->dcbaa->dev_context_ptrs[slotid] = 0UL;
+  hcd_dcache_clean(&xhci_ptr->dcbaa->dev_context_ptrs[slotid], sizeof(uint64_t));
 
-  /* free bulk endpoint tr rings */
-  if (xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr != NULL) {
-    vPortFree((void *)(uintptr_t)(xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr));
-  }
-  if (xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr != NULL) {
-    vPortFree((void *)(uintptr_t)(xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr));
-  }
-
-  /* Free Control EP TR ring */
-  if (xhci_ptr->ep0.ep_tr_enq_ptr != NULL) {
-    vPortFree((void *)(uintptr_t)(xhci_ptr->ep0.ep_tr_enq_ptr));
-  }
+  /* the transfer rings are static and are re-initialized on next enumeration */
+  xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr = NULL;
+  xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr = NULL;
+  xhci_ptr->ep0.ep_tr_enq_ptr = NULL;
 
   /* clear input and output context data structures */
-  bzero(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
-  bzero(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
+  tu_memclr(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
+  hcd_dcache_clean_invalidate(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
+  tu_memclr(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
+  hcd_dcache_clean(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
 
   xhci_ptr->dev_data.slot_id = 0U;
   xhci_ptr->dev_data.rh_port = 0U;
@@ -137,17 +129,12 @@ int init_xhci_context_params(struct xhci_data *xhci_ptr) {
 }
 
 /**
- * @brief function to allocate memory for input context and initialize them to 0
+ * @brief function to set up the input context and initialize it to 0
  */
 int alloc_input_device_context(struct xhci_data *xhci_ptr) {
-  xhci_ptr->ip_ctx = (xhci_ip_device_context_t *)pvPortMallocCoherent(
-          sizeof(xhci_ip_device_context_t));
-  if (xhci_ptr->ip_ctx == NULL) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    return -ENOMEM;
-  }
-
-  bzero(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
+  xhci_ptr->ip_ctx = &_ip_ctx;
+  tu_memclr(&_ip_ctx, sizeof(_ip_ctx));
+  hcd_dcache_clean(&_ip_ctx, sizeof(_ip_ctx));
   return 0;
 }
 
@@ -225,12 +212,7 @@ int init_input_device_context(struct xhci_data *xhci_ptr) {
    * DCS -> 1
    * Avg. TRB Length -> 8
    */
-  xep0_tr_ptr = allocate_ring_segment(XHCI_EP_TR_RING_ALIGN,
-          EP_TRB_SEG_LENGTH);
-  if (xep0_tr_ptr == NULL) {
-    TU_LOG1("Cannot allocate memory!!!\r\n");
-    return -ENOMEM;
-  }
+  xep0_tr_ptr = init_ring_segment(_ep0_ring, EP_TRB_SEG_LENGTH);
 
   input_ctx->xe_context[0].xec_info = ((uint64_t)CONTROL << 35);
   input_ctx->xe_context[0].xec_info |= ((uint64_t)ep0_max_pkt_size <<
@@ -252,14 +234,10 @@ int init_input_device_context(struct xhci_data *xhci_ptr) {
 }
 
 int alloc_output_device_context(struct xhci_data *xhci_ptr) {
-  xhci_ptr->op_ctx = (xhci_op_device_context_t *)pvPortMallocCoherent(
-          sizeof(xhci_op_device_context_t));
-  if (xhci_ptr->op_ctx == NULL) {
-    TU_LOG1("Canot allocate memory!!!\r\n");
-    return -ENOMEM;
-  }
-
-  bzero(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
+  xhci_ptr->op_ctx = &_op_ctx;
+  tu_memclr(&_op_ctx, sizeof(_op_ctx));
+  /* no dirty lines may remain: their eviction would overwrite controller data */
+  hcd_dcache_clean_invalidate(&_op_ctx, sizeof(_op_ctx));
 
   return 0;
 }
@@ -302,14 +280,9 @@ void init_xhc_endpoint_context(struct xhci_data *xhci, xhci_ep_type_t ep_type) {
 }
 
 int alloc_dcbaa(struct xhci_data *xhci_ptr) {
-  xhci_ptr->dcbaa = (struct xhci_device_context_array *)pvPortMallocCoherent(
-          sizeof(struct xhci_device_context_array));
-  if (xhci_ptr->dcbaa == NULL) {
-    return -ENOMEM;
-  }
-  for (int i = 0; i < 256; i++) {
-    xhci_ptr->dcbaa->dev_context_ptrs[i] = 0UL;
-  }
+  xhci_ptr->dcbaa = &_dcbaa;
+  tu_memclr(&_dcbaa, sizeof(_dcbaa));
+  hcd_dcache_clean(&_dcbaa, sizeof(_dcbaa));
 
   volatile xhci_regs_t *xhci =
           (volatile xhci_regs_t *)(uintptr_t) USBBASE;
@@ -325,6 +298,7 @@ int alloc_dcbaa(struct xhci_data *xhci_ptr) {
 void update_dcbaa_entry(struct xhci_data *xhci_ptr) {
   const uint32_t slotid = xhci_ptr->dev_data.slot_id;
   xhci_ptr->dcbaa->dev_context_ptrs[slotid] = (uint64_t)xhci_ptr->op_ctx;
+  hcd_dcache_clean(&xhci_ptr->dcbaa->dev_context_ptrs[slotid], sizeof(uint64_t));
 }
 
 void update_xhc_slot_context(struct xhci_data *xhci_ptr) {
@@ -369,6 +343,9 @@ void update_device_address(struct xhci_data *xhci_ptr) {
 uint8_t get_xhc_device_address(struct xhci_data *xhci_ptr) {
   uint8_t daddr = 0;
 
+  /* written by the controller on the address device command */
+  hcd_dcache_invalidate(&xhci_ptr->op_ctx->slot_context, sizeof(xhci_slot_context_t));
+
   daddr = (uint8_t) ((xhci_ptr->op_ctx->slot_context.xsc_info2 >>
           DEV_ADDRESS_FIELD) & XHC_DEV_ADDR_MSK);
 
@@ -399,6 +376,8 @@ void display_ip_context(xhci_ip_device_context_t *ip_ctx) {
 }
 
 void display_op_context(xhci_op_device_context_t *op_ctx) {
+  hcd_dcache_invalidate(op_ctx, sizeof(xhci_op_device_context_t));
+
   TU_LOG2(" Slot Contexts \r\n");
   TU_LOG2(" Field 1 : %lx\r\n", op_ctx->slot_context.xsc_info1);
   TU_LOG2(" Field 2 : %lx\r\n", op_ctx->slot_context.xsc_info2);

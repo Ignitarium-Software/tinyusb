@@ -56,6 +56,9 @@ void set_device_address(struct xhci_data *xhci_ptr) {
   hcd_dcache_clean(xhci_ptr->xcr_ring->xcr_enqueue_ptr,
           (uint32_t) XHCI_CR_TRB_LEN * sizeof(xhci_trb_t));
 
+  /* the controller reads the input context when it executes the command */
+  hcd_dcache_clean(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
+
   ring_xhci_host_db();
 }
 
@@ -139,6 +142,9 @@ void configure_endpoint(struct xhci_data *xhci_ptr) {
   hcd_dcache_clean(xhci_ptr->xcr_ring->xcr_enqueue_ptr,
           (uint32_t) XHCI_CR_TRB_LEN * sizeof(xhci_trb_t));
 
+  /* the controller reads the input context when it executes the command */
+  hcd_dcache_clean(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
+
   ring_xhci_host_db();
 }
 
@@ -221,6 +227,9 @@ void evaluate_endpoint(struct xhci_data *xhci_ptr) {
 
   hcd_dcache_clean(xhci_ptr->xcr_ring->xcr_enqueue_ptr,
           (uint32_t) XHCI_CR_TRB_LEN * sizeof(xhci_trb_t));
+
+  /* the controller reads the input context when it executes the command */
+  hcd_dcache_clean(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
 
   ring_xhci_host_db();
 }

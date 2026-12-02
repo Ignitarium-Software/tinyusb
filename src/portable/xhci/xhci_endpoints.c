@@ -17,6 +17,14 @@
 #include "xhci_rings.h"
 #include "host/hcd.h"
 
+// Bulk endpoint transfer rings, statically allocated in cached memory and kept
+// coherent with hcd_dcache_clean() after the CPU writes TRBs. Each segment is
+// aligned to its own size, so it never crosses a 64 KB boundary.
+CFG_TUH_MEM_SECTION static xhci_trb_t _bulk_in_ring[EP_TRB_SEG_LENGTH]
+    TU_ATTR_ALIGNED(EP_TRB_SEG_LENGTH * sizeof(xhci_trb_t));
+CFG_TUH_MEM_SECTION static xhci_trb_t _bulk_out_ring[EP_TRB_SEG_LENGTH]
+    TU_ATTR_ALIGNED(EP_TRB_SEG_LENGTH * sizeof(xhci_trb_t));
+
 /**
  * @brief Setup the TRB with the control transfer data. For xHCI, control transfer consists of 3 stages.
  *        ( Data stage is optional). All the 3 stages are populated in this api.
@@ -315,12 +323,7 @@ int xhci_parse_endpoint_descriptor(struct xhci_data *xhci_ptr,
       return -ENOTSUP;
     } else {
       xhci_trb_t *enq_ptr;
-      enq_ptr = allocate_ring_segment(XHCI_EP_TR_RING_ALIGN,
-              EP_TRB_SEG_LENGTH);
-      if (enq_ptr == NULL) {
-        TU_LOG1("Canot allocate memory!!!\r\n");
-        return -ENOMEM;
-      }
+      enq_ptr = init_ring_segment(_bulk_in_ring, EP_TRB_SEG_LENGTH);
 
       xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr = enq_ptr;
     }
@@ -351,12 +354,7 @@ int xhci_parse_endpoint_descriptor(struct xhci_data *xhci_ptr,
       /* Stream support not enabled */
       return -ENOTSUP;
     } else {
-      enq_ptr = allocate_ring_segment(XHCI_EP_TR_RING_ALIGN,
-              EP_TRB_SEG_LENGTH);
-      if (enq_ptr == NULL) {
-        TU_LOG1("Cannot allocate memory!!!\r\n");
-        return -ENOMEM;
-      }
+      enq_ptr = init_ring_segment(_bulk_out_ring, EP_TRB_SEG_LENGTH);
       xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr = enq_ptr;
     }
   }

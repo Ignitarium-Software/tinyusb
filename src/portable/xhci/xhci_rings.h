@@ -84,21 +84,22 @@ typedef struct TU_ATTR_PACKED {
 int xhci_crcr_init(xcr_command_ring_t *xcr_ring);
 
 /**
- * @brief  allocate ring segment for command/transfer/events rings
- * @param[in] req_byte_align alignment of the trb
- * @param[in] req_trb_len length of the trb ring
+ * @brief  initialize a statically allocated ring segment for command/transfer
+ *         rings: clear it, set the link trb back to the first trb and write
+ *         the segment back from the data cache
+ * @param[in] seg ring segment memory
+ * @param[in] trb_len number of trbs in the segment
  * @return
- *  xhci_trb_t* reference to Transfer ring structure
- *  NULL, if allocation is unsuccessful
+ *  xhci_trb_t* reference to the first trb of the segment
  */
-xhci_trb_t *allocate_ring_segment(int req_byte_align, int req_trb_len);
+xhci_trb_t *init_ring_segment(xhci_trb_t *seg, uint32_t trb_len);
 
 /**
- * @brief  allocate xhci command ring structure
+ * @brief  get the cleared xhci command ring structure
  * @return
  *  xcr_command_ring_t* reference to command ring structure
  */
-xcr_command_ring_t *alloc_command_ring(void);
+xcr_command_ring_t *get_command_ring(void);
 
 /**
  * @brief  check whether the trb is a link trb or not

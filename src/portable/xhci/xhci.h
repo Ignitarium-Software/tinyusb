@@ -21,7 +21,6 @@
 #define XHC_DEV_ADDR_MSK             (0xffU)   /* !< device address field mask */
 #define XHCI_CR_TRB_LEN              (16)     /* !< xHCI command ring length   */
 #define XHCI_CR_CCS_FLAG             (1U)     /* !< xHCI command ring CCS flag */
-#define XHCI_EP_TR_RING_ALIGN        (16)     /* !< EP transfer ring alignment requirement */
 #define EP_TRB_SEG_LENGTH            (512U)    /* !< EP TR segment length */
 #define XHCI_EVENT_RING_SEG_LENGTH   (512U)   /* !< Event Ring segment length */
 #define START_XHCI                   (1U)     /* !< Start the xHCI controller */
@@ -176,11 +175,10 @@ struct xhci_data {
 };
 
 /**
- * @brief  allocate xhci context memories
+ * @brief  set up the statically allocated xhci command ring and device contexts
  * @param[in]  xhci_ptr -  reference of xhci hcd controller
  * @return
- *  0, on successful allocation
- *  errno, incase of failure
+ *  0, always
  */
 int alloc_xhci_contexts(struct xhci_data *xhci_ptr);
 
@@ -192,26 +190,24 @@ int alloc_xhci_contexts(struct xhci_data *xhci_ptr);
 void update_dcbaa_entry(struct xhci_data *xhci_ptr);
 
 /**
- * @brief  deallocate xhci context memories
+ * @brief  release the device slot resources (static memory is cleared, not freed)
  * @param[in]  xhci_ptr -  reference of xhci hcd controller
  */
 void deallocate_xhci_context(struct xhci_data *xhci_ptr);
 
 /**
- * @brief  allocate xhci input context
+ * @brief  set up the statically allocated xhci input context
  * @param[in]  xhci_ptr -  reference of xhci hcd controller
  * @return
- *  0, on successful allocation
- *  errno, incase of failure
+ *  0, always
  */
 int alloc_input_device_context(struct xhci_data *xhci_ptr);
 
 /**
- * @brief : allocate xhci output device context
+ * @brief : set up the statically allocated xhci output device context
  * @param[in]  xhci_ptr -  reference of xhci hcd controller
  * @return
- *  0, on successful allocation
- *  errno, incase of failure
+ *  0, always
  */
 int alloc_output_device_context(struct xhci_data *xhci_ptr);
 
@@ -225,12 +221,11 @@ int alloc_output_device_context(struct xhci_data *xhci_ptr);
 int init_input_device_context(struct xhci_data *xhci_ptr);
 
 /**
- * @brief allocate xhci device context base address array and store the base
- *         address array into DCBAA register
+ * @brief set up the statically allocated xhci device context base address
+ *         array and store its address into DCBAA register
  * @param[in]  xhci_ptr -  reference of xhci hcd controller
  * @return
- *  0, on successful allocation
- *  errno, incase of failure
+ *  0, always
  */
 int alloc_dcbaa(struct xhci_data *xhci_ptr);
 
