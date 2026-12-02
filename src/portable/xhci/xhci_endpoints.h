@@ -6,8 +6,8 @@
  * Header file for Endpoints sub-module of SoC FPGA USB3.1 XHCI low level driver
  */
 
-#ifndef __XHCI_ENDPOINTS_H__
-#define __XHCI_ENDPOINTS_H__
+#ifndef TUSB_XHCI_ENDPOINTS_H_
+#define TUSB_XHCI_ENDPOINTS_H_
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -48,10 +48,9 @@
  * @param[in] ep_addr : endpoint address
  * @return  endpoint direction
  */
-static inline uint8_t get_endpoint_dir(uint8_t ep_addr)
-{
-    return (uint8_t)(((ep_addr &
-           USB_EP_DIR_IN_MSK) != 0U) ? USB_EP_DIR_IN : USB_EP_DIR_OUT);
+static inline uint8_t get_endpoint_dir(uint8_t ep_addr) {
+  return (uint8_t)(((ep_addr &
+         USB_EP_DIR_IN_MSK) != 0U) ? USB_EP_DIR_IN : USB_EP_DIR_OUT);
 }
 
 /*
@@ -59,9 +58,8 @@ static inline uint8_t get_endpoint_dir(uint8_t ep_addr)
  * @param[in] ep_addr endpoint address
  * @return  endpoint number
  */
-static inline uint8_t get_endpoint_num(uint8_t ep_addr)
-{
-    return (uint8_t)(ep_addr & 0x3U);
+static inline uint8_t get_endpoint_num(uint8_t ep_addr) {
+  return (uint8_t)(ep_addr & 0x3U);
 }
 
 /*
@@ -94,4 +92,4 @@ void configure_setup_stage(struct xhci_data *xhci, void *buffer,
 bool endpoint_transfer(struct xhci_data *xhci, int ep_num, uint8_t dir,
         void *buffer, uint32_t buflen);
 
-#endif  /*__XHCI_ENDPOINTS_H__ */
+#endif  /*TUSB_XHCI_ENDPOINTS_H_ */

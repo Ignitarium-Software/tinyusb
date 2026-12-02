@@ -1,5 +1,5 @@
-#ifndef XHCI_SOCFGPA_H_
-#define XHCI_SOCFPGA_H_
+#ifndef TUSB_XHCI_SOCFPGA_H_
+#define TUSB_XHCI_SOCFPGA_H_
 
 #ifdef __cplusplus
 extern "C" {
@@ -16,30 +16,26 @@ extern "C" {
   #include "xhci_doorbell.h"
 #endif
 
-static void usb3_isr(void *arg)
-{
-  (void) arg;
-  tusb_int_handler(1, true);
-}
+  static void usb3_isr(void *arg) {
+    (void) arg;
+    tusb_int_handler(1, true);
+  }
 
-TU_ATTR_ALWAYS_INLINE static bool inline register_usb3ISR()
-{
+  TU_ATTR_ALWAYS_INLINE static inline bool register_usb3ISR(void) {
     int err;
 
     err = interrupt_register_isr(USB3_IRQn, usb3_isr, NULL);
-    if (err != 0)
-    {
-        return false;
+    if (err != 0) {
+      return false;
     }
 
     err = interrupt_enable(USB3_IRQn, GIC_INTERRUPT_PRIORITY_USB3);
-    if (err != 0)
-    {
-        return false;
+    if (err != 0) {
+      return false;
     }
 
     return true;
-}
+  }
 
 #ifdef __cplusplus
 }

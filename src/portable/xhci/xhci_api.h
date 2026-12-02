@@ -1,19 +1,19 @@
-#ifndef _TUSB_XHCI_API_H_
-#define _TUSB_XHCI_API_H_
+#ifndef TUSB_XHCI_API_H_
+#define TUSB_XHCI_API_H_
 
 #ifdef __cplusplus
- extern "C" {
+extern "C" {
 #endif
 
-//--------------------------------------------------------------------+
-// API Implemented by XHCI
-//--------------------------------------------------------------------+
+  //--------------------------------------------------------------------+
+  // API Implemented by XHCI
+  //--------------------------------------------------------------------+
 
-// Initialize EHCI driver
-bool xhci_init();
+  // Initialize EHCI driver
+  bool xhci_init(void);
 
 #ifdef __cplusplus
- }
+}
 #endif
 
 #endif

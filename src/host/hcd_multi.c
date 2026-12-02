@@ -85,8 +85,6 @@ bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
     tuh_hcd_multi_log();
   }
 
- printf("MULTI Init\r\n");
-
   HCD_DRV_OR_RETURN(drv, rhport, false);
   return drv->init(rhport, rh_init);
 }

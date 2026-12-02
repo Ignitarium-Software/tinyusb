@@ -362,8 +362,6 @@ bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
   (void) rh_init;
   dwc2_regs_t* dwc2 = DWC2_REG(rhport);
 
-  printf("Port number : %d\r\n", rhport);
-
   tu_memclr(&_hcd_data, sizeof(_hcd_data));
 
 #if (CFG_TUSB_MCU == OPT_MCU_SOCFPGA)

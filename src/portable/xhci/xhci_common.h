@@ -6,8 +6,8 @@
  * Header file for xHCI implementation
  */
 
-#ifndef __HCD_SOCFPGA_H__
-#define __HCD_SOCFPGA_H__
+#ifndef TUSB_XHCI_COMMON_H_
+#define TUSB_XHCI_COMMON_H_
 
 #include <stdio.h>
 #include "xhci_socfpga.h"
@@ -63,4 +63,4 @@ int wait_for_command_completion_event(struct xhci_data *xhci_ptr, int type);
  */
 void xhci_command_event_complete(xcc_event_t event);
 
-#endif  /* __HCD_SOCFPGA_H__ */
+#endif  /* TUSB_XHCI_COMMON_H_ */

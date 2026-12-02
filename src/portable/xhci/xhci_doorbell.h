@@ -6,8 +6,8 @@
  * Header file for Doorbell sub-module of SoC FPGA USB3.1 XHCI low level driver
  */
 
-#ifndef __XHCI_DOORBELL_H__
-#define __XHCI_DOORBELL_H__
+#ifndef TUSB_XHCI_DOORBELL_H_
+#define TUSB_XHCI_DOORBELL_H_
 
 #include "xhci.h"
 
@@ -34,4 +34,4 @@ void ring_xhci_ep0_db(xhci_oper_reg_params_t *op_regs);
  */
 void ring_xhci_ep_doorbell(xhci_oper_reg_params_t *op_regs, uint8_t db_target);
 
-#endif  /* __XHCI_DOORBELL_H__ */
+#endif  /* TUSB_XHCI_DOORBELL_H_ */

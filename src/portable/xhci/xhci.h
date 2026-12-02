@@ -6,8 +6,8 @@
  * Header file for xHCI implementation
  */
 
-#ifndef __XHCI_H__
-#define __XHCI_H__
+#ifndef TUSB_XHCI_H_
+#define TUSB_XHCI_H_
 
 #include <errno.h>
 #include <stdint.h>
@@ -26,16 +26,15 @@
 #define XHCI_EVENT_RING_SEG_LENGTH   (512U)   /* !< Event Ring segment length */
 #define START_XHCI                   (1U)     /* !< Start the xHCI controller */
 
-typedef enum
-{
-    ISO_OUT = 1,        /* !< Isochronous OUT EP */
-    BULK_OUT,           /* !< Bulk OUT EP */
-    INTERRUPT_OUT,      /* !< Interrupt OUT EP */
-    CONTROL,            /* !< Control  EP */
-    ISO_IN,             /* !< Isochronous IN EP */
-    BULK_IN,            /* !< Bulk IN EP */
-    INTERRUPT_IN,       /* !< Interrupt IN EP */
-}xhci_ep_type_t;
+typedef enum {
+  ISO_OUT = 1,        /* !< Isochronous OUT EP */
+  BULK_OUT,           /* !< Bulk OUT EP */
+  INTERRUPT_OUT,      /* !< Interrupt OUT EP */
+  CONTROL,            /* !< Control  EP */
+  ISO_IN,             /* !< Isochronous IN EP */
+  BULK_IN,            /* !< Bulk IN EP */
+  INTERRUPT_IN,       /* !< Interrupt IN EP */
+} xhci_ep_type_t;
 
 /**
  * @brief USB Standard Endpoint Descriptor.
@@ -44,17 +43,16 @@ typedef enum
  * and polling interval. It is used during USB enumeration to inform the host of
  * endpoint capabilities.
  */
-typedef struct
-{
-    uint8_t bLength;            /*!< Size of this descriptor in bytes */
-    uint8_t bDescriptorType;    /*!< ENDPOINT descriptor type (0x05) */
-    uint8_t bEndpointAddress;   /*!< The address of the endpoint on the USB device (bit 7 indicates direction: 0 = OUT, 1 = IN) */
-    uint8_t bmAttributes;       /*!< Endpoint attributes: transfer type (bits 0–1), synchronization type (bits 2–3), usage type (bits 4–5) */
-    uint16_t wMaxPacketSize;    /*!< Maximum packet size this endpoint is capable of sending or receiving */
-    uint8_t bInterval;          /*!< Interval for polling endpoint for data transfers (in frames or microframes, depending on transfer type) */
+typedef struct {
+  uint8_t bLength;            /*!< Size of this descriptor in bytes */
+  uint8_t bDescriptorType;    /*!< ENDPOINT descriptor type (0x05) */
+  uint8_t bEndpointAddress;   /*!< The address of the endpoint on the USB device (bit 7 indicates direction: 0 = OUT, 1 = IN) */
+  uint8_t bmAttributes;       /*!< Endpoint attributes: transfer type (bits 0–1), synchronization type (bits 2–3), usage type (bits 4–5) */
+  uint16_t wMaxPacketSize;    /*!< Maximum packet size this endpoint is capable of sending or receiving */
+  uint8_t bInterval;          /*!< Interval for polling endpoint for data transfers (in frames or microframes, depending on transfer type) */
 }/*! \cond */
-__attribute__ ((packed))
-/*! \endcond */ usb_endpoint_descriptor_t;
+TU_ATTR_PACKED
+    /*! \endcond */ usb_endpoint_descriptor_t;
 
 /**
  * @brief Represents a standard USB control transfer setup packet.
@@ -62,64 +60,56 @@ __attribute__ ((packed))
  * This structure defines the setup packet used in USB control transfers.
  * It corresponds to the standard USB setup packet format defined by the USB specification.
  */
-typedef struct
-{
-    uint8_t bmRequestType;   /*!< Characteristics of the request:
-                                 - Direction (bit 7)
-                                 - Type (bits 5..6)
-                                 - Recipient (bits 0..4) */
-    uint8_t bRequest;        /*!< Specific request code */
-    uint16_t wValue;         /*!< Word-sized field that varies according to request */
-    uint16_t wIndex;         /*!< Typically used to pass an index or offset (e.g., interface or endpoint) */
-    uint16_t wLength;        /*!< Number of bytes to transfer if there is a data stage */
+typedef struct {
+  uint8_t bmRequestType;   /*!< Characteristics of the request:
+                               - Direction (bit 7)
+                               - Type (bits 5..6)
+                               - Recipient (bits 0..4) */
+  uint8_t bRequest;        /*!< Specific request code */
+  uint16_t wValue;         /*!< Word-sized field that varies according to request */
+  uint16_t wIndex;         /*!< Typically used to pass an index or offset (e.g., interface or endpoint) */
+  uint16_t wLength;        /*!< Number of bytes to transfer if there is a data stage */
 }/*! \cond */
-__attribute__ ((packed))
-/*! \endcond */ usb_control_request_t;
+TU_ATTR_PACKED
+    /*! \endcond */ usb_control_request_t;
 
 /*
  * @struct  xhci_cap_reg
  * @brief   structure to store xhci capability register parameters
  */
-typedef struct __attribute__ ((packed))
-{
-    uint8_t caplength;                  /* !< caplength register */
-    uint8_t rsvd;                       /* !< reserved */
-    uint16_t hciversion;                /* !< hci version */
-    union
-    {
-        struct hcsparams1_reg_
-        {
-            uint32_t max_dev_slots : 8;     /* !< max device slots supported by xHCI */
-            uint32_t max_interrupters : 11; /* !< max interrupters */
-            uint32_t rsvd : 5;              /* !< reserved */
-            uint32_t max_ports : 8;         /* !< Max ports supported by the xHCI */
+typedef struct TU_ATTR_PACKED {
+  uint8_t caplength;                  /* !< caplength register */
+  uint8_t rsvd;                       /* !< reserved */
+  uint16_t hciversion;                /* !< hci version */
+  union {
+    struct hcsparams1_reg_ {
+      uint32_t max_dev_slots : 8;     /* !< max device slots supported by xHCI */
+      uint32_t max_interrupters : 11; /* !< max interrupters */
+      uint32_t rsvd : 5;              /* !< reserved */
+      uint32_t max_ports : 8;         /* !< Max ports supported by the xHCI */
 
-        } hcsparams1_params __attribute__ ((packed));
-        uint32_t hcsparams1;
-    };
-    uint32_t hcsparams2;        /* !< xHCI hcsparams2 register  */
-    uint32_t hcsparams3;        /* !< xHCI hcsparams3 register  */
-    uint32_t hccparams1;        /* !< xHCI hccparams1 register  */
-    union
-    {
-        struct dboff_reg
-        {
-            uint32_t db_array_offset : 30;  /* !< Doorbell register offset */
-            uint32_t rsvd : 2;              /* !< reserved */
-        } dboff_params __attribute__ ((packed));
-        uint32_t dboff;
-    };
-    union
-    {
-        struct rtsoff_reg
-        {
-            uint32_t rts_offset : 27;       /* !< Runtime register space offset */
-            uint32_t rsvd : 5;              /* !< reserved */
+    } hcsparams1_params TU_ATTR_PACKED;
+    uint32_t hcsparams1;
+  };
+  uint32_t hcsparams2;        /* !< xHCI hcsparams2 register  */
+  uint32_t hcsparams3;        /* !< xHCI hcsparams3 register  */
+  uint32_t hccparams1;        /* !< xHCI hccparams1 register  */
+  union {
+    struct dboff_reg {
+      uint32_t db_array_offset : 30;  /* !< Doorbell register offset */
+      uint32_t rsvd : 2;              /* !< reserved */
+    } dboff_params TU_ATTR_PACKED;
+    uint32_t dboff;
+  };
+  union {
+    struct rtsoff_reg {
+      uint32_t rts_offset : 27;       /* !< Runtime register space offset */
+      uint32_t rsvd : 5;              /* !< reserved */
 
-        } rtsoff_params __attribute__ ((packed));
-        uint32_t rtsoff;
-    };
-    uint32_t hccparams2;
+    } rtsoff_params TU_ATTR_PACKED;
+    uint32_t rtsoff;
+  };
+  uint32_t hccparams2;
 } xhci_cap_reg_t;
 
 /*
@@ -127,12 +117,11 @@ typedef struct __attribute__ ((packed))
  * @brief   stores xhci operational base, runtime tbase and doorbell base
  *           address
  */
-typedef struct xhci_oper_reg_params
-{
-    uint64_t xhci_op_base;      /* !< operation base offset */
-    uint64_t xhci_runtime_base; /* !< Runtime base offset */
-    uint64_t xhci_db_base;      /* !< Doorbell register offset */
-}xhci_oper_reg_params_t;
+typedef struct xhci_oper_reg_params {
+  uint64_t xhci_op_base;      /* !< operation base offset */
+  uint64_t xhci_runtime_base; /* !< Runtime base offset */
+  uint64_t xhci_db_base;      /* !< Doorbell register offset */
+} xhci_oper_reg_params_t;
 
 #define DEV_ADDRESS_FIELD    32
 #define SLOT_STATE_FIELD     59
@@ -141,53 +130,49 @@ typedef struct xhci_oper_reg_params
  * @struct  ep_priv
  * @brief   stores endpoint specific parameters
  */
-struct ep_priv
-{
-    xhci_trb_t *ep_tr_enq_ptr;          /* !< TR enqueue pointer */
-    usb_endpoint_descriptor_t ep_desc; /* !< endpoint descriptor */
-    uint8_t pcs_flag;                   /* !< pcs flag for EP TR */
-    uint8_t ep_addr;                    /* !< endpoint address */
-    uint8_t ep_index;                   /* !< endpoint index */
-    xhci_ep_type_t ep_type;             /* !< endpoint type */
-} __attribute__ ((packed));
+struct ep_priv {
+  xhci_trb_t *ep_tr_enq_ptr;          /* !< TR enqueue pointer */
+  usb_endpoint_descriptor_t ep_desc; /* !< endpoint descriptor */
+  uint8_t pcs_flag;                   /* !< pcs flag for EP TR */
+  uint8_t ep_addr;                    /* !< endpoint address */
+  uint8_t ep_index;                   /* !< endpoint index */
+  xhci_ep_type_t ep_type;             /* !< endpoint type */
+} TU_ATTR_PACKED;
 
 /*
  * struct to store MSC specific endpoint data
  */
-typedef struct
-{
-    struct ep_priv ep_in;      /* !< Endpoint IN specific parameters */
-    struct ep_priv ep_out;     /* !< Endpoint OUT specific parameters */
+typedef struct {
+  struct ep_priv ep_in;      /* !< Endpoint IN specific parameters */
+  struct ep_priv ep_out;     /* !< Endpoint OUT specific parameters */
 
-}msc_eps_params_t;
+} msc_eps_params_t;
 
-struct xhci_device_data
-{
-    uint8_t slot_id;        /* !< slot id of the device */
-    uint8_t dev_addr;       /* !< address of the device */
-    uint8_t dev_speed;      /* !< speed of the device */
-    uint8_t rh_port;        /* !< RH port of the device */
+struct xhci_device_data {
+  uint8_t slot_id;        /* !< slot id of the device */
+  uint8_t dev_addr;       /* !< address of the device */
+  uint8_t dev_speed;      /* !< speed of the device */
+  uint8_t rh_port;        /* !< RH port of the device */
 };
 
 /*
  * @brief xhci controller structure
  */
-struct xhci_data
-{
-    struct xhci_device_data dev_data;  /* !< device specific data */
-    struct ep_priv ep0;                 /* !< EP 0 params */
-    msc_eps_params_t msc_eps;           /* !< MSC specific endpoint params */
+struct xhci_data {
+  struct xhci_device_data dev_data;  /* !< device specific data */
+  struct ep_priv ep0;                 /* !< EP 0 params */
+  msc_eps_params_t msc_eps;           /* !< MSC specific endpoint params */
 
-    xcr_command_ring_t *xcr_ring;       /* !< xHCI command ring */
-    xer_event_ring_t xer_ring;          /* !< xHCI event ring */
+  xcr_command_ring_t *xcr_ring;       /* !< xHCI command ring */
+  xer_event_ring_t xer_ring;          /* !< xHCI event ring */
 
-    xhci_cap_reg_t *xhc_cap_ptr;        /* !< xHCI capability register pointer */
-    xhci_oper_reg_params_t op_regs;    /* !< xHCI operational register */
+  xhci_cap_reg_t *xhc_cap_ptr;        /* !< xHCI capability register pointer */
+  xhci_oper_reg_params_t op_regs;    /* !< xHCI operational register */
 
-    xhci_ip_device_context_t *ip_ctx;   /* !< xHCI input context */
-    xhci_op_device_context_t *op_ctx;   /* !< xHCI output context */
+  xhci_ip_device_context_t *ip_ctx;   /* !< xHCI input context */
+  xhci_op_device_context_t *op_ctx;   /* !< xHCI output context */
 
-    struct xhci_device_context_array *dcbaa; /* !< dcbaa pointer array */
+  struct xhci_device_context_array *dcbaa; /* !< dcbaa pointer array */
 };
 
 /**
@@ -327,4 +312,4 @@ int xhci_parse_endpoint_descriptor(struct xhci_data *xhci_ptr,
  */
 void display_xhci_device_params(struct xhci_device_data *dev_data);
 
-#endif  /*__XHCI_H__ */
+#endif  /*TUSB_XHCI_H_ */

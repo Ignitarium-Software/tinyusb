@@ -43,416 +43,382 @@
  *                                        +------------------+             +---------------+
  */
 
+#include "tusb_option.h"
+
+#if CFG_TUH_ENABLED && defined(TUP_USBIP_XHCI)
+
 #include <string.h>
 #include "xhci.h"
 #include "xhci_endpoints.h"
 #include "xhci_context.h"
 #include "host/hcd.h"
 
-int alloc_xhci_contexts(struct xhci_data *xhci_ptr)
-{
-    int ret = 0;
-    xhci_ptr->xcr_ring = alloc_command_ring();
-    if (xhci_ptr->xcr_ring == NULL)
-    {
-        TU_LOG1("Cannot allocate memory!!!");
-        ret = -ENOMEM;
-    }
+int alloc_xhci_contexts(struct xhci_data *xhci_ptr) {
+  int ret = 0;
+  xhci_ptr->xcr_ring = alloc_command_ring();
+  if (xhci_ptr->xcr_ring == NULL) {
+    TU_LOG1("Cannot allocate memory!!!\r\n");
+    ret = -ENOMEM;
+  }
 
-    if (alloc_input_device_context(xhci_ptr) != 0)
-    {
-        TU_LOG1("Cannot allocate memory!!!");
-        ret = -ENOMEM;
-    }
+  if (alloc_input_device_context(xhci_ptr) != 0) {
+    TU_LOG1("Cannot allocate memory!!!\r\n");
+    ret = -ENOMEM;
+  }
 
-    if (alloc_output_device_context(xhci_ptr) != 0)
-    {
-        TU_LOG1("Cannot allocate memory!!!");
-        ret = -ENOMEM;
-    }
+  if (alloc_output_device_context(xhci_ptr) != 0) {
+    TU_LOG1("Cannot allocate memory!!!\r\n");
+    ret = -ENOMEM;
+  }
 
-    if (ret != 0)
-    {
-        if (xhci_ptr->xcr_ring != NULL)
-        {
-            vPortFree((void *)xhci_ptr->xcr_ring);
-        }
-        if (xhci_ptr->ip_ctx != NULL)
-        {
-            vPortFree((void *)xhci_ptr->ip_ctx);
-        }
-        if (xhci_ptr->op_ctx != NULL)
-        {
-            vPortFree((void *)xhci_ptr->op_ctx);
-        }
+  if (ret != 0) {
+    if (xhci_ptr->xcr_ring != NULL) {
+      vPortFree((void *)xhci_ptr->xcr_ring);
     }
-    TU_LOG3("xHCI contexts allocated successfully");
-    return ret;
+    if (xhci_ptr->ip_ctx != NULL) {
+      vPortFree((void *)xhci_ptr->ip_ctx);
+    }
+    if (xhci_ptr->op_ctx != NULL) {
+      vPortFree((void *)xhci_ptr->op_ctx);
+    }
+  }
+  TU_LOG3("xHCI contexts allocated successfully\r\n");
+  return ret;
 }
 
-void deallocate_xhci_context(struct xhci_data *xhci_ptr)
-{
-    const uint32_t slotid = xhci_ptr->dev_data.slot_id;
+void deallocate_xhci_context(struct xhci_data *xhci_ptr) {
+  const uint32_t slotid = xhci_ptr->dev_data.slot_id;
 
-    /* remove the output context address from dcbaa */
-    xhci_ptr->dcbaa->dev_context_ptrs[slotid] = 0UL;
+  /* remove the output context address from dcbaa */
+  xhci_ptr->dcbaa->dev_context_ptrs[slotid] = 0UL;
 
-    /* free bulk endpoint tr rings */
-    if (xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr != NULL)
-    {
-        vPortFree((void *)(uintptr_t)(xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr));
-    }
-    if (xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr != NULL)
-    {
-        vPortFree((void *)(uintptr_t)(xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr));
-    }
+  /* free bulk endpoint tr rings */
+  if (xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr != NULL) {
+    vPortFree((void *)(uintptr_t)(xhci_ptr->msc_eps.ep_out.ep_tr_enq_ptr));
+  }
+  if (xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr != NULL) {
+    vPortFree((void *)(uintptr_t)(xhci_ptr->msc_eps.ep_in.ep_tr_enq_ptr));
+  }
 
-    /* Free Control EP TR ring */
-    if (xhci_ptr->ep0.ep_tr_enq_ptr != NULL)
-    {
-        vPortFree((void *)(uintptr_t)(xhci_ptr->ep0.ep_tr_enq_ptr));
-    }
+  /* Free Control EP TR ring */
+  if (xhci_ptr->ep0.ep_tr_enq_ptr != NULL) {
+    vPortFree((void *)(uintptr_t)(xhci_ptr->ep0.ep_tr_enq_ptr));
+  }
 
-    /* clear input and output context data structures */
-    bzero(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
-    bzero(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
+  /* clear input and output context data structures */
+  bzero(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
+  bzero(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
 
-    xhci_ptr->dev_data.slot_id = 0U;
-    xhci_ptr->dev_data.rh_port = 0U;
-    TU_LOG3("xHCI contexts deallocated successfully");
+  xhci_ptr->dev_data.slot_id = 0U;
+  xhci_ptr->dev_data.rh_port = 0U;
+  TU_LOG3("xHCI contexts deallocated successfully\r\n");
 }
 
-int init_xhci_context_params(struct xhci_data *xhci_ptr)
-{
-    /* Initialize all device parameters to 0 */
-    xhci_ptr->dev_data.slot_id = 0U;
-    xhci_ptr->dev_data.dev_addr = 0U;
-    xhci_ptr->dev_data.dev_speed = 0U;
-    xhci_ptr->dev_data.rh_port = 0U;
+int init_xhci_context_params(struct xhci_data *xhci_ptr) {
+  /* Initialize all device parameters to 0 */
+  xhci_ptr->dev_data.slot_id = 0U;
+  xhci_ptr->dev_data.dev_addr = 0U;
+  xhci_ptr->dev_data.dev_speed = 0U;
+  xhci_ptr->dev_data.rh_port = 0U;
 
-    if (alloc_dcbaa(xhci_ptr) != 0)
-    {
-        return -ENOMEM;
-    }
+  if (alloc_dcbaa(xhci_ptr) != 0) {
+    return -ENOMEM;
+  }
 
-    if (xhci_crcr_init(xhci_ptr->xcr_ring) != 0)
-    {
-        return -ENOMEM;
-    }
+  if (xhci_crcr_init(xhci_ptr->xcr_ring) != 0) {
+    return -ENOMEM;
+  }
 
-    if (init_xhc_event_ring(xhci_ptr) != 0)
-    {
-        return -ENOMEM;
-    }
+  if (init_xhc_event_ring(xhci_ptr) != 0) {
+    return -ENOMEM;
+  }
 
-    return 0;
+  return 0;
 }
 
 /**
  * @brief function to allocate memory for input context and initialize them to 0
  */
-int alloc_input_device_context(struct xhci_data *xhci_ptr)
-{
-    xhci_ptr->ip_ctx = (xhci_ip_device_context_t *)pvPortMallocCoherent(
-            sizeof(xhci_ip_device_context_t));
-    if (xhci_ptr->ip_ctx == NULL)
-    {
-        TU_LOG1("Cannot allocate memory!!!");
-        return -ENOMEM;
-    }
+int alloc_input_device_context(struct xhci_data *xhci_ptr) {
+  xhci_ptr->ip_ctx = (xhci_ip_device_context_t *)pvPortMallocCoherent(
+          sizeof(xhci_ip_device_context_t));
+  if (xhci_ptr->ip_ctx == NULL) {
+    TU_LOG1("Cannot allocate memory!!!\r\n");
+    return -ENOMEM;
+  }
 
-    bzero(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
-    return 0;
+  bzero(xhci_ptr->ip_ctx, sizeof(xhci_ip_device_context_t));
+  return 0;
 }
 
-int init_input_device_context(struct xhci_data *xhci_ptr)
-{
-    xhci_ip_device_context_t *input_ctx = xhci_ptr->ip_ctx;
+int init_input_device_context(struct xhci_data *xhci_ptr) {
+  xhci_ip_device_context_t *input_ctx = xhci_ptr->ip_ctx;
 
-    uint64_t ep0_max_pkt_size = 0UL;
-    uint8_t dev_speed;
-    uint8_t rh_port;
-    uint8_t context_entries;
-    uint64_t add_flags = 0UL;
-    int ret = 0;
-    xhci_trb_t *xep0_tr_ptr;
+  uint64_t ep0_max_pkt_size = 0UL;
+  uint8_t dev_speed;
+  uint8_t rh_port;
+  uint8_t context_entries;
+  uint64_t add_flags = 0UL;
+  int ret = 0;
+  xhci_trb_t *xep0_tr_ptr;
 
-    /*
-     * Input Control Context
-     * Select A0, A1 flags
-     */
-    add_flags = (DCI_SLOT_CONTEXT << SLOT_CONTEXT_POS);
-    add_flags |= (EP0_DCI <<  EP0_DCI_POS);
-    input_ctx->xi_context.xic_context_flags = ((uint64_t)add_flags << 32);
+  /*
+   * Input Control Context
+   * Select A0, A1 flags
+   */
+  add_flags = (DCI_SLOT_CONTEXT << SLOT_CONTEXT_POS);
+  add_flags |= (EP0_DCI <<  EP0_DCI_POS);
+  input_ctx->xi_context.xic_context_flags = ((uint64_t)add_flags << 32);
 
-    /*
-     * Slot contexts
-     * Context Entries -> 1
-     * Speed -> 3 ( from PORTSC PLS bits )
-     * RH port number -> 1
-     */
-    dev_speed = xhci_ptr->dev_data.dev_speed;
-    rh_port = xhci_ptr->dev_data.rh_port;
+  /*
+   * Slot contexts
+   * Context Entries -> 1
+   * Speed -> 3 ( from PORTSC PLS bits )
+   * RH port number -> 1
+   */
+  dev_speed = xhci_ptr->dev_data.dev_speed;
+  rh_port = xhci_ptr->dev_data.rh_port;
 
-    switch (dev_speed)
-    {
-        case 4:
-            TU_LOG1("xHCI - SS device attached");
-            ep0_max_pkt_size = EP0_MAX_PKT_SIZE_SS;
-            break;
-        case 3:
-            TU_LOG1("xHCI - HS device attached");
-            ep0_max_pkt_size = EP0_MAX_PKT_SIZE_HS;
-            break;
-        case 2:
-            TU_LOG1("xHCI - LS device attached");
-            ep0_max_pkt_size = EP0_MAX_PKT_SIZE_FS;
-            break;
-        case 1:
-            TU_LOG1("xHCI - FS device attached");
-            ep0_max_pkt_size = EP0_MAX_PKT_SIZE_LS;
-            break;
-        default:
-            /* resource unavalable, try again */
-            TU_LOG1("XHCI - Device enumeration failed");
-            ret = -EAGAIN;
-            break;
-    }
+  switch (dev_speed) {
+    case 4:
+      TU_LOG1("xHCI - SS device attached\r\n");
+      ep0_max_pkt_size = EP0_MAX_PKT_SIZE_SS;
+      break;
+    case 3:
+      TU_LOG1("xHCI - HS device attached\r\n");
+      ep0_max_pkt_size = EP0_MAX_PKT_SIZE_HS;
+      break;
+    case 2:
+      TU_LOG1("xHCI - LS device attached\r\n");
+      ep0_max_pkt_size = EP0_MAX_PKT_SIZE_FS;
+      break;
+    case 1:
+      TU_LOG1("xHCI - FS device attached\r\n");
+      ep0_max_pkt_size = EP0_MAX_PKT_SIZE_LS;
+      break;
+    default:
+      /* resource unavalable, try again */
+      TU_LOG1("XHCI - Device enumeration failed\r\n");
+      ret = -EAGAIN;
+      break;
+  }
 
-    if (ret != 0)
-    {
-        return ret;
-    }
+  if (ret != 0) {
+    return ret;
+  }
 
-    /* Update the slot context fields */
+  /* Update the slot context fields */
 
-    /*get the context entry field for the control endpoint */
-    context_entries = get_ep_dci(0U);
+  /*get the context entry field for the control endpoint */
+  context_entries = get_ep_dci(0U);
 
-    input_ctx->xs_context.xsc_info1 = ((uint64_t)dev_speed << 20);
-    input_ctx->xs_context.xsc_info1 |= ((uint64_t)context_entries << 27);
-    input_ctx->xs_context.xsc_info1 |= ((uint64_t)rh_port << 48);
+  input_ctx->xs_context.xsc_info1 = ((uint64_t)dev_speed << 20);
+  input_ctx->xs_context.xsc_info1 |= ((uint64_t)context_entries << 27);
+  input_ctx->xs_context.xsc_info1 |= ((uint64_t)rh_port << 48);
 
-    /*
-     * Endpoint Contexts
-     * EP Type -> 4 ( Control )
-     * Max Packet Size -> 8 ( for LS )
-     * Cerr -> 3
-     * TR Dequeue pointer
-     * DCS -> 1
-     * Avg. TRB Length -> 8
-     */
-    xep0_tr_ptr = allocate_ring_segment(XHCI_EP_TR_RING_ALIGN,
-            EP_TRB_SEG_LENGTH);
-    if (xep0_tr_ptr == NULL)
-    {
-        TU_LOG1("Cannot allocate memory!!!");
-        return -ENOMEM;
-    }
+  /*
+   * Endpoint Contexts
+   * EP Type -> 4 ( Control )
+   * Max Packet Size -> 8 ( for LS )
+   * Cerr -> 3
+   * TR Dequeue pointer
+   * DCS -> 1
+   * Avg. TRB Length -> 8
+   */
+  xep0_tr_ptr = allocate_ring_segment(XHCI_EP_TR_RING_ALIGN,
+          EP_TRB_SEG_LENGTH);
+  if (xep0_tr_ptr == NULL) {
+    TU_LOG1("Cannot allocate memory!!!\r\n");
+    return -ENOMEM;
+  }
 
-    input_ctx->xe_context[0].xec_info = ((uint64_t)CONTROL << 35);
-    input_ctx->xe_context[0].xec_info |= ((uint64_t)ep0_max_pkt_size <<
-            EP_CTX_MAX_PKT_SIZE_POS);
-    input_ctx->xe_context[0].xec_info |= ((uint64_t)3U << 33);
+  input_ctx->xe_context[0].xec_info = ((uint64_t)CONTROL << 35);
+  input_ctx->xe_context[0].xec_info |= ((uint64_t)ep0_max_pkt_size <<
+          EP_CTX_MAX_PKT_SIZE_POS);
+  input_ctx->xe_context[0].xec_info |= ((uint64_t)3U << 33);
 
-    input_ctx->xe_context[0].xec_dequeue = (uint64_t)xep0_tr_ptr;
-    input_ctx->xe_context[0].xec_dequeue |= EP0_CCS_FLAG;
+  input_ctx->xe_context[0].xec_dequeue = (uint64_t)xep0_tr_ptr;
+  input_ctx->xe_context[0].xec_dequeue |= EP0_CCS_FLAG;
 
-    input_ctx->xe_context[0].xec_info2 = EP_DEFAULT_TRB_LEN;
+  input_ctx->xe_context[0].xec_info2 = EP_DEFAULT_TRB_LEN;
 
-    xhci_ptr->ep0.ep_addr = 0x00U;
-    xhci_ptr->ep0.ep_index = 1U;
-    xhci_ptr->ep0.pcs_flag = 1U;
-    xhci_ptr->ep0.ep_type = CONTROL;
-    xhci_ptr->ep0.ep_tr_enq_ptr = xep0_tr_ptr;
+  xhci_ptr->ep0.ep_addr = 0x00U;
+  xhci_ptr->ep0.ep_index = 1U;
+  xhci_ptr->ep0.pcs_flag = 1U;
+  xhci_ptr->ep0.ep_type = CONTROL;
+  xhci_ptr->ep0.ep_tr_enq_ptr = xep0_tr_ptr;
 
-    return 0;
+  return 0;
 }
 
-int alloc_output_device_context(struct xhci_data *xhci_ptr)
-{
-    xhci_ptr->op_ctx = (xhci_op_device_context_t *)pvPortMallocCoherent(
-            sizeof(xhci_op_device_context_t));
-    if (xhci_ptr->op_ctx == NULL)
-    {
-        TU_LOG1("Canot allocate memory!!!");
-        return -ENOMEM;
-    }
+int alloc_output_device_context(struct xhci_data *xhci_ptr) {
+  xhci_ptr->op_ctx = (xhci_op_device_context_t *)pvPortMallocCoherent(
+          sizeof(xhci_op_device_context_t));
+  if (xhci_ptr->op_ctx == NULL) {
+    TU_LOG1("Canot allocate memory!!!\r\n");
+    return -ENOMEM;
+  }
 
-    bzero(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
+  bzero(xhci_ptr->op_ctx, sizeof(xhci_op_device_context_t));
 
-    return 0;
+  return 0;
 }
 
-void init_xhc_endpoint_context(struct xhci_data *xhci, xhci_ep_type_t ep_type)
-{
-    usb_endpoint_descriptor_t *ep_desc;
-    xhci_trb_t *tr_ptr;
-    uint8_t pcs_flag;
-    uint8_t ep_index;
+void init_xhc_endpoint_context(struct xhci_data *xhci, xhci_ep_type_t ep_type) {
+  usb_endpoint_descriptor_t *ep_desc;
+  xhci_trb_t *tr_ptr;
+  uint8_t pcs_flag;
+  uint8_t ep_index;
 
-    if (ep_type == BULK_OUT)
-    {
-        ep_desc = &xhci->msc_eps.ep_out.ep_desc;
-        pcs_flag = xhci->msc_eps.ep_out.pcs_flag;
-        ep_index = xhci->msc_eps.ep_out.ep_index;
-        tr_ptr = xhci->msc_eps.ep_out.ep_tr_enq_ptr;
-    }
+  if (ep_type == BULK_OUT) {
+    ep_desc = &xhci->msc_eps.ep_out.ep_desc;
+    pcs_flag = xhci->msc_eps.ep_out.pcs_flag;
+    ep_index = xhci->msc_eps.ep_out.ep_index;
+    tr_ptr = xhci->msc_eps.ep_out.ep_tr_enq_ptr;
+  }
 
-    /* ep_type = BULK_IN */
-    else
-    {
-        ep_desc = &xhci->msc_eps.ep_in.ep_desc;
-        pcs_flag = xhci->msc_eps.ep_in.pcs_flag;
-        ep_index = xhci->msc_eps.ep_in.ep_index;
-        tr_ptr = xhci->msc_eps.ep_in.ep_tr_enq_ptr;
-    }
+  /* ep_type = BULK_IN */
+  else {
+    ep_desc = &xhci->msc_eps.ep_in.ep_desc;
+    pcs_flag = xhci->msc_eps.ep_in.pcs_flag;
+    ep_index = xhci->msc_eps.ep_in.ep_index;
+    tr_ptr = xhci->msc_eps.ep_in.ep_tr_enq_ptr;
+  }
 
-    if (ep_desc == NULL)
-    {
-        return;
-    }
+  if (ep_desc == NULL) {
+    return;
+  }
 
-    xhci->ip_ctx->xe_context[ep_index].xec_info = ((uint64_t)ep_type << 35);
-    xhci->ip_ctx->xe_context[ep_index].xec_dequeue = (uint64_t)tr_ptr;
-    xhci->ip_ctx->xe_context[ep_index].xec_dequeue |= pcs_flag;
+  xhci->ip_ctx->xe_context[ep_index].xec_info = ((uint64_t)ep_type << 35);
+  xhci->ip_ctx->xe_context[ep_index].xec_dequeue = (uint64_t)tr_ptr;
+  xhci->ip_ctx->xe_context[ep_index].xec_dequeue |= pcs_flag;
 
-    /* packet size */
-    xhci->ip_ctx->xe_context[ep_index].xec_info |=
-            ((uint64_t)ep_desc->wMaxPacketSize << EP_CTX_MAX_PKT_SIZE_POS);
+  /* packet size */
+  xhci->ip_ctx->xe_context[ep_index].xec_info |=
+          ((uint64_t)ep_desc->wMaxPacketSize << EP_CTX_MAX_PKT_SIZE_POS);
 
-    /* Cerr = 3 */
-    xhci->ip_ctx->xe_context[ep_index].xec_info |= ((uint64_t)3U << 33);
+  /* Cerr = 3 */
+  xhci->ip_ctx->xe_context[ep_index].xec_info |= ((uint64_t)3U << 33);
 }
 
-int alloc_dcbaa(struct xhci_data *xhci_ptr)
-{
-    xhci_ptr->dcbaa = (struct xhci_device_context_array *)pvPortMallocCoherent(
-            sizeof(struct xhci_device_context_array));
-    if (xhci_ptr->dcbaa == NULL)
-    {
-        return -ENOMEM;
-    }
-    for (int i = 0; i < 256; i++)
-    {
-        xhci_ptr->dcbaa->dev_context_ptrs[i] = 0UL;
-    }
+int alloc_dcbaa(struct xhci_data *xhci_ptr) {
+  xhci_ptr->dcbaa = (struct xhci_device_context_array *)pvPortMallocCoherent(
+          sizeof(struct xhci_device_context_array));
+  if (xhci_ptr->dcbaa == NULL) {
+    return -ENOMEM;
+  }
+  for (int i = 0; i < 256; i++) {
+    xhci_ptr->dcbaa->dev_context_ptrs[i] = 0UL;
+  }
 
-    volatile xhci_regs_t *xhci =
-            (volatile xhci_regs_t *)(uintptr_t) USBBASE;
-    const uint64_t dcbaa = (uint64_t)(uintptr_t) xhci_ptr->dcbaa;
+  volatile xhci_regs_t *xhci =
+          (volatile xhci_regs_t *)(uintptr_t) USBBASE;
+  const uint64_t dcbaa = (uint64_t)(uintptr_t) xhci_ptr->dcbaa;
 
-    xhci->dcbaap_lo.value = (uint32_t) dcbaa;
-    xhci->dcbaap_hi.value = (uint32_t) (dcbaa >> 32);
-    TU_LOG2("xHCI DCBAA register updated");
+  xhci->dcbaap_lo.value = (uint32_t) dcbaa;
+  xhci->dcbaap_hi.value = (uint32_t) (dcbaa >> 32);
+  TU_LOG2("xHCI DCBAA register updated\r\n");
 
-    return 0;
+  return 0;
 }
 
-void update_dcbaa_entry(struct xhci_data *xhci_ptr)
-{
-    const uint32_t slotid = xhci_ptr->dev_data.slot_id;
-    xhci_ptr->dcbaa->dev_context_ptrs[slotid] = (uint64_t)xhci_ptr->op_ctx;
+void update_dcbaa_entry(struct xhci_data *xhci_ptr) {
+  const uint32_t slotid = xhci_ptr->dev_data.slot_id;
+  xhci_ptr->dcbaa->dev_context_ptrs[slotid] = (uint64_t)xhci_ptr->op_ctx;
 }
 
-void update_xhc_slot_context(struct xhci_data *xhci_ptr)
-{
-    const uint8_t dci_bulk_in = get_ep_dci(xhci_ptr->msc_eps.ep_in.ep_addr);
-    const uint8_t dci_bulk_out = get_ep_dci(xhci_ptr->msc_eps.ep_out.ep_addr);
-    const uint8_t context_entry_val = (dci_bulk_in > dci_bulk_out)
-            ? dci_bulk_in : dci_bulk_out;
-    uint64_t add_flags = 0UL;
+void update_xhc_slot_context(struct xhci_data *xhci_ptr) {
+  const uint8_t dci_bulk_in = get_ep_dci(xhci_ptr->msc_eps.ep_in.ep_addr);
+  const uint8_t dci_bulk_out = get_ep_dci(xhci_ptr->msc_eps.ep_out.ep_addr);
+  const uint8_t context_entry_val = (dci_bulk_in > dci_bulk_out)
+          ? dci_bulk_in : dci_bulk_out;
+  uint64_t add_flags = 0UL;
 
-    add_flags |= (DCI_SLOT_CONTEXT << SLOT_CONTEXT_POS);
-    add_flags |= (uint64_t)(1UL) << (dci_bulk_out);
-    add_flags |= (uint64_t)1UL << (dci_bulk_in);
+  add_flags |= (DCI_SLOT_CONTEXT << SLOT_CONTEXT_POS);
+  add_flags |= (uint64_t)(1UL) << (dci_bulk_out);
+  add_flags |= (uint64_t)1UL << (dci_bulk_in);
 
-    xhci_ptr->ip_ctx->xi_context.xic_context_flags = (add_flags << 32);
+  xhci_ptr->ip_ctx->xi_context.xic_context_flags = (add_flags << 32);
 
-    xhci_ptr->ip_ctx->xs_context.xsc_info1 &= SLOT_CONTEXT_ENTRIES_MSK;
-    xhci_ptr->ip_ctx->xs_context.xsc_info1 |= ((uint64_t)context_entry_val <<
-            SLOT_CONTEXT_ENTRIES_POS);
+  xhci_ptr->ip_ctx->xs_context.xsc_info1 &= SLOT_CONTEXT_ENTRIES_MSK;
+  xhci_ptr->ip_ctx->xs_context.xsc_info1 |= ((uint64_t)context_entry_val <<
+          SLOT_CONTEXT_ENTRIES_POS);
 }
 
-void display_xhci_device_params(struct xhci_device_data *dev_data)
-{
-    char const *dev_speed[] = {"Null", "Low Speed", "Full Speed", "High Speed"};
+void display_xhci_device_params(struct xhci_device_data *dev_data) {
+  char const *dev_speed[] = {"Null", "Low Speed", "Full Speed", "High Speed"};
 
-    TU_LOG2("Device address : %d", dev_data->dev_addr);
-    TU_LOG2("Device Slot: %d", dev_data->slot_id);
-    TU_LOG2("Device rh port: %d", dev_data->rh_port);
-    TU_LOG2("Device speed : %s", dev_speed[dev_data->dev_speed]);
+  TU_LOG2("Device address : %d\r\n", dev_data->dev_addr);
+  TU_LOG2("Device Slot: %d\r\n", dev_data->slot_id);
+  TU_LOG2("Device rh port: %d\r\n", dev_data->rh_port);
+  TU_LOG2("Device speed : %s\r\n", dev_speed[dev_data->dev_speed]);
 
-    /* Suppressing unused variable warning when not using TU_LOG2 logs. */
-    (void)dev_data;
-    (void)dev_speed;
+  /* Suppressing unused variable warning when not using TU_LOG2 logs. */
+  (void)dev_data;
+  (void)dev_speed;
 }
 
-void update_device_slot_id(struct xhci_device_data *dev_data, uint8_t slot_id)
-{
-    dev_data->slot_id = slot_id;
+void update_device_slot_id(struct xhci_device_data *dev_data, uint8_t slot_id) {
+  dev_data->slot_id = slot_id;
 }
 
-void update_device_address(struct xhci_data *xhci_ptr)
-{
-    xhci_ptr->dev_data.dev_addr = get_xhc_device_address(xhci_ptr);
+void update_device_address(struct xhci_data *xhci_ptr) {
+  xhci_ptr->dev_data.dev_addr = get_xhc_device_address(xhci_ptr);
 }
 
-uint8_t get_xhc_device_address(struct xhci_data *xhci_ptr)
-{
-    uint8_t daddr = 0;
+uint8_t get_xhc_device_address(struct xhci_data *xhci_ptr) {
+  uint8_t daddr = 0;
 
-    daddr = (uint8_t) ((xhci_ptr->op_ctx->slot_context.xsc_info2 >>
-            DEV_ADDRESS_FIELD) & XHC_DEV_ADDR_MSK);
+  daddr = (uint8_t) ((xhci_ptr->op_ctx->slot_context.xsc_info2 >>
+          DEV_ADDRESS_FIELD) & XHC_DEV_ADDR_MSK);
 
-    return daddr;
+  return daddr;
 }
 
 void update_endpoint_packetsize(xhci_ip_device_context_t *ip_ctx,
-        uint16_t max_pkt_size)
-{
-    ip_ctx->xe_context[0].xec_info &= EP_CTX_MAX_PKT_SIZE_MSK;
-    ip_ctx->xe_context[0].xec_info |= ((uint64_t)max_pkt_size <<
-            EP_CTX_MAX_PKT_SIZE_POS);
+        uint16_t max_pkt_size) {
+  ip_ctx->xe_context[0].xec_info &= EP_CTX_MAX_PKT_SIZE_MSK;
+  ip_ctx->xe_context[0].xec_info |= ((uint64_t)max_pkt_size <<
+          EP_CTX_MAX_PKT_SIZE_POS);
 }
 
-void display_ip_context(xhci_ip_device_context_t *ip_ctx)
-{
-    TU_LOG2(" Input control Contexts ");
-    TU_LOG2(" Field 1 : %lx", ip_ctx->xi_context.xic_context_flags);
+void display_ip_context(xhci_ip_device_context_t *ip_ctx) {
+  TU_LOG2(" Input control Contexts \r\n");
+  TU_LOG2(" Field 1 : %lx\r\n", ip_ctx->xi_context.xic_context_flags);
 
-    TU_LOG2(" Slot Contexts ");
-    TU_LOG2(" Field 1 : %lx", ip_ctx->xs_context.xsc_info1);
-    TU_LOG2(" Field 2 : %lx", ip_ctx->xs_context.xsc_info2);
+  TU_LOG2(" Slot Contexts \r\n");
+  TU_LOG2(" Field 1 : %lx\r\n", ip_ctx->xs_context.xsc_info1);
+  TU_LOG2(" Field 2 : %lx\r\n", ip_ctx->xs_context.xsc_info2);
 
-    TU_LOG2(" Endpoint 0  Contexts ");
-    TU_LOG2(" Field 1 : %lx", ip_ctx->xe_context[0].xec_info);
-    TU_LOG2(" Field 2 : %lx", ip_ctx->xe_context[0].xec_dequeue);
-    TU_LOG2(" Field 3 : %lx", ip_ctx->xe_context[0].xec_info2);
+  TU_LOG2(" Endpoint 0  Contexts \r\n");
+  TU_LOG2(" Field 1 : %lx\r\n", ip_ctx->xe_context[0].xec_info);
+  TU_LOG2(" Field 2 : %lx\r\n", ip_ctx->xe_context[0].xec_dequeue);
+  TU_LOG2(" Field 3 : %lx\r\n", ip_ctx->xe_context[0].xec_info2);
 
-    (void)ip_ctx;
+  (void)ip_ctx;
 }
 
-void display_op_context(xhci_op_device_context_t *op_ctx)
-{
-    TU_LOG2(" Slot Contexts ");
-    TU_LOG2(" Field 1 : %lx", op_ctx->slot_context.xsc_info1);
-    TU_LOG2(" Field 2 : %lx", op_ctx->slot_context.xsc_info2);
+void display_op_context(xhci_op_device_context_t *op_ctx) {
+  TU_LOG2(" Slot Contexts \r\n");
+  TU_LOG2(" Field 1 : %lx\r\n", op_ctx->slot_context.xsc_info1);
+  TU_LOG2(" Field 2 : %lx\r\n", op_ctx->slot_context.xsc_info2);
 
-    TU_LOG2(" Endpoint 0  Contexts ");
-    TU_LOG2(" Field 1 : %lx", op_ctx->EP_0.xec_info);
-    TU_LOG2(" Field 2 : %lx", op_ctx->EP_0.xec_dequeue);
-    TU_LOG2(" Field 3 : %lx", op_ctx->EP_0.xec_info2);
+  TU_LOG2(" Endpoint 0  Contexts \r\n");
+  TU_LOG2(" Field 1 : %lx\r\n", op_ctx->EP_0.xec_info);
+  TU_LOG2(" Field 2 : %lx\r\n", op_ctx->EP_0.xec_dequeue);
+  TU_LOG2(" Field 3 : %lx\r\n", op_ctx->EP_0.xec_info2);
 
-    TU_LOG2(" Endpoint 1 OUT  Contexts ");
-    TU_LOG2(" Field 1 : %lx", op_ctx->EP[0].xec_info);
-    TU_LOG2(" Field 2 : %lx", op_ctx->EP[0].xec_dequeue);
-    TU_LOG2(" Field 3 : %lx", op_ctx->EP[0].xec_info2);
+  TU_LOG2(" Endpoint 1 OUT  Contexts \r\n");
+  TU_LOG2(" Field 1 : %lx\r\n", op_ctx->EP[0].xec_info);
+  TU_LOG2(" Field 2 : %lx\r\n", op_ctx->EP[0].xec_dequeue);
+  TU_LOG2(" Field 3 : %lx\r\n", op_ctx->EP[0].xec_info2);
 
-    TU_LOG2(" Endpoint 2 IN Contexts ");
-    TU_LOG2(" Field 1 : %lx", op_ctx->EP[3].xec_info);
-    TU_LOG2(" Field 2 : %lx", op_ctx->EP[3].xec_dequeue);
-    TU_LOG2(" Field 3 : %lx \r\n", op_ctx->EP[3].xec_info2);
+  TU_LOG2(" Endpoint 2 IN Contexts \r\n");
+  TU_LOG2(" Field 1 : %lx\r\n", op_ctx->EP[3].xec_info);
+  TU_LOG2(" Field 2 : %lx\r\n", op_ctx->EP[3].xec_dequeue);
+  TU_LOG2(" Field 3 : %lx \r\n", op_ctx->EP[3].xec_info2);
 
-    (void)op_ctx;
+  (void)op_ctx;
 }
+
+#endif

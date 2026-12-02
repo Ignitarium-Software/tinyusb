@@ -6,8 +6,8 @@
  * Header file for commands sub-module in SoC FPGA USB3.1 XHCI low level driver.
  */
 
-#ifndef __XHCI_COMMANDS_H__
-#define __XHCI_COMMANDS_H__
+#ifndef TUSB_XHCI_COMMANDS_H_
+#define TUSB_XHCI_COMMANDS_H_
 
 #include <stdint.h>
 #include "xhci.h"
@@ -22,30 +22,25 @@
 /* @struct : xcc_event_t
  * @brief  : structure to store the command completion Event TRB data
  */
-typedef struct  __attribute__ ((packed))
-{
-    uint64_t cmd_trb_ptr;   /*!< address of command TRB that generated the event. */
-    union
-    {
-        struct cmd_compl_status_field
-        {
-            uint32_t compl_parameter : 24;   /*!< command completion parameter */
-            uint32_t compl_code : 8;         /*!< Completion code */
-        } cc_status_params __attribute__ ((packed));
-        uint32_t status_field;
-    };
-    union
-    {
-        struct cmd_compl_ctrl_field
-        {
-            uint32_t cbit : 1;          /*!< cycle bit of the TRB */
-            uint32_t rzvd : 9;          /*!< reserved*/
-            uint32_t trb_id : 6;         /*!< TRB id for command completion event */
-            uint32_t vf_id : 8;         /*!< Virtual function id. Valid only if VF are enabled */
-            uint32_t slot_id : 8;        /*!< Slot id of the associated command TRB */
-        } cc_ctrl_params __attribute__ ((packed));
-        uint32_t control_field;
-    };
+typedef struct TU_ATTR_PACKED {
+  uint64_t cmd_trb_ptr;   /*!< address of command TRB that generated the event. */
+  union {
+    struct cmd_compl_status_field {
+      uint32_t compl_parameter : 24;   /*!< command completion parameter */
+      uint32_t compl_code : 8;         /*!< Completion code */
+    } cc_status_params TU_ATTR_PACKED;
+    uint32_t status_field;
+  };
+  union {
+    struct cmd_compl_ctrl_field {
+      uint32_t cbit : 1;          /*!< cycle bit of the TRB */
+      uint32_t rzvd : 9;          /*!< reserved*/
+      uint32_t trb_id : 6;         /*!< TRB id for command completion event */
+      uint32_t vf_id : 8;         /*!< Virtual function id. Valid only if VF are enabled */
+      uint32_t slot_id : 8;        /*!< Slot id of the associated command TRB */
+    } cc_ctrl_params TU_ATTR_PACKED;
+    uint32_t control_field;
+  };
 } xcc_event_t;
 
 #define RESET_ENDPOINT_CMD        14U     /*!< reset endpoint command trb id*/
@@ -57,12 +52,11 @@ typedef struct  __attribute__ ((packed))
 #define SLOT_ID_FIELD             24 /*!< slot id field position in the trb structure */
 
 
-typedef enum
-{
-    COMMAND_SUCCESS = 1,
-    COMMAND_FAILIURE = 0,
+typedef enum {
+  COMMAND_SUCCESS = 1,
+  COMMAND_FAILIURE = 0,
 
-}xhci_command_status_t;
+} xhci_command_status_t;
 
 /*
  * @func  : reset_command_ring
@@ -124,4 +118,4 @@ void update_ep_transfer_ring(xcr_command_ring_t *xcr_ring,
  */
 xhci_trb_t *get_cmdring_enq_ptr(xcr_command_ring_t *cmd_ring);
 
-#endif /*__XHCI_COMMANDS_H__*/
+#endif /*TUSB_XHCI_COMMANDS_H_*/

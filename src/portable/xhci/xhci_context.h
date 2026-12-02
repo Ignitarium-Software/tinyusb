@@ -6,8 +6,8 @@
  * Header file for context sub-module of SoC FPGA USB3.1 XHCI low level driver
  */
 
-#ifndef __XCHI_CONTEXT_H__
-#define __XCHI_CONTEXT_H__
+#ifndef TUSB_XHCI_CONTEXT_H_
+#define TUSB_XHCI_CONTEXT_H_
 
 #include "xhci_type.h"
 #include "stdbool.h"
@@ -42,52 +42,50 @@
  * @brief  : slot context data structure
  * @note   : Refer page 444 of xhci Document
  */
-typedef struct __attribute__ ((packed)){
-    uint64_t xsc_info1;
-    uint64_t xsc_info2;
-    uint64_t xsc_reserved[6];
+typedef struct TU_ATTR_PACKED {
+  uint64_t xsc_info1;
+  uint64_t xsc_info2;
+  uint64_t xsc_reserved[6];
 } xhci_slot_context_t;
 
 /*
  * @struct : xhci_endpoint_context_t
  * @brief  : endpoint context data structure
  */
-typedef struct __attribute__ ((packed)){
-    uint64_t xec_info;
-    uint64_t xec_dequeue;
-    uint64_t xec_info2;
-    uint64_t xec_reserved[5];
+typedef struct TU_ATTR_PACKED {
+  uint64_t xec_info;
+  uint64_t xec_dequeue;
+  uint64_t xec_info2;
+  uint64_t xec_reserved[5];
 } xhci_endpoint_context_t;
 
 /*
  * @struct : xhci_input_control_context_t
  * @brief  : input control context data structure
  */
-typedef struct __attribute__ ((packed)){
-    uint64_t xic_context_flags;     /* drop/add flags for contexts */
-    uint64_t xic_reserved[7];
+typedef struct TU_ATTR_PACKED {
+  uint64_t xic_context_flags;     /* drop/add flags for contexts */
+  uint64_t xic_reserved[7];
 } xhci_input_control_context_t;
 
 /*
  * @struct : xhci_ip_device_context_t
  * @brief  : Input Device Context data structure
  */
-typedef struct __attribute__ ((packed))
-{
-    xhci_input_control_context_t xi_context;
-    xhci_slot_context_t xs_context;
-    xhci_endpoint_context_t xe_context[31];
+typedef struct TU_ATTR_PACKED {
+  xhci_input_control_context_t xi_context;
+  xhci_slot_context_t xs_context;
+  xhci_endpoint_context_t xe_context[31];
 } xhci_ip_device_context_t;
 
 /*
  * @struct : xhci_op_device_context_t
  * @brief  : Output Device Context Data Structure
  */
-typedef struct __attribute__ ((packed))
-{
-    xhci_slot_context_t slot_context;    /* slot context followed by endpoint context */
-    xhci_endpoint_context_t EP_0;        /* EP 0 context */
-    xhci_endpoint_context_t EP[30];      /* EP 1 - 30 contexts */
+typedef struct TU_ATTR_PACKED {
+  xhci_slot_context_t slot_context;    /* slot context followed by endpoint context */
+  xhci_endpoint_context_t EP_0;        /* EP 0 context */
+  xhci_endpoint_context_t EP[30];      /* EP 1 - 30 contexts */
 } xhci_op_device_context_t;
 
 /* Device Context Base Address Array */
@@ -96,7 +94,7 @@ typedef struct __attribute__ ((packed))
  * @brief  : device context base address array structure
  */
 struct xhci_device_context_array {
-    uint64_t dev_context_ptrs[256];
+  uint64_t dev_context_ptrs[256];
 };
 
 /*
@@ -122,4 +120,4 @@ void display_op_context(xhci_op_device_context_t *op_ctx);
  */
 void display_ip_context(xhci_ip_device_context_t *ip_ctx);
 
-#endif  /* __XCHI_CONTEXT_H__ */
+#endif  /* TUSB_XHCI_CONTEXT_H_ */
