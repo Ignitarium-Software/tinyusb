@@ -373,7 +373,7 @@ bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
   TU_ASSERT((rstmgr_assert_reset(RST_USB0) == 0));
 
   TU_ASSERT((rstmgr_deassert_reset(RST_USB0) == 0));
-  
+
   TU_ASSERT((rstmgr_deassert_reset(RST_USB0ECC) == 0));
 #endif
 

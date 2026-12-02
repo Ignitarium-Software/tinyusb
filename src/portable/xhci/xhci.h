@@ -216,7 +216,7 @@ int alloc_output_device_context(struct xhci_data *xhci_ptr);
  * @param[in]  xhci -  reference of xhci hcd controller
  * @return
  *  0, on successful allocation
- *  errno, incase of failure
+ *  errno, in case of failure
  */
 int init_input_device_context(struct xhci_data *xhci_ptr);
 
@@ -244,7 +244,7 @@ void update_xhc_slot_context(struct xhci_data *xhci_ptr, uint8_t ep_dci);
  * @param[in]  ep_type -  endpoint type  (bulk, control etc)
  * @return
  *  RET_SUCCESS, on successful allocation
- *  RET_FAIL, incase of failure
+ *  RET_FAIL, in case of failure
  */
 void init_xhc_endpoint_context(struct xhci_data *xhci, xhci_ep_type_t ep_type);
 
@@ -278,7 +278,7 @@ int get_xhc_cap_params(struct xhci_data *xhci);
  * @param[in]  ptr -  reference to xhci strucute
  * @return
  *  0, on successful allocation
- *  errno, incase of failure
+ *  errno, in case of failure
  */
 int init_xhc_event_ring(struct xhci_data *xhci_ptr);
 
@@ -287,7 +287,7 @@ int init_xhc_event_ring(struct xhci_data *xhci_ptr);
  * @param[in] xhci_ptr reference xhci data structure
  * @return
  *  0, on successful allocation
- *  errno, incase of failure
+ *  errno, in case of failure
  */
 int init_xhci_context_params(struct xhci_data *xhci_ptr);
 
@@ -299,7 +299,7 @@ int init_xhci_context_params(struct xhci_data *xhci_ptr);
  * @param[in] desc endpoint descriptor
  * @return
  *  0 on successful allocation
- *  errno, incase of failure
+ *  errno, in case of failure
  */
 
 int xhci_parse_endpoint_descriptor(struct xhci_data *xhci_ptr,

@@ -247,7 +247,7 @@ SECTIONS
         __bss_end__ = .;
     } > SRAM
 
-    /*Leave 4K space for saftey (if any input section are to be put in .section)*/
+    /*Leave 4K space for safety (if any input section are to be put in .section)*/
     .stack (NOLOAD) : {
         __stack_end = .;
         . = ALIGN(64);
