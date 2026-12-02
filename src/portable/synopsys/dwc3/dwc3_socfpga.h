@@ -131,7 +131,8 @@ TU_ATTR_ALWAYS_INLINE static inline bool dwc3_dcache_clean_invalidate(void const
 //--------------------------------------------------------------------+
 TU_ATTR_ALWAYS_INLINE static inline bool dwc3_mcu_init(uint8_t rhport) {
   (void) rhport;
-  if (rstmgr_deassert_reset(_dwc3_controller[0].irqnum) != 0) {
+  // release USB1 (USB3.1 controller) from reset
+  if (rstmgr_deassert_reset(RST_USB1) != 0) {
     return false;
   }
   return true;

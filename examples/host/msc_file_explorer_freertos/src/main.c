@@ -101,10 +101,40 @@ static void usb_host_task(void *param) {
     .speed = TUSB_SPEED_AUTO
   };
 
+#if CFG_TUSB_MCU == OPT_MCU_SOCFPGA
+  // Agilex 5: rhport 0 = USB2.0 OTG (DWC2), rhports 2 (SS) and 1 (HS) = USB3.1 (DWC3/xHCI).
+  // The SS port owns the xHCI controller init, so it must be initialised before the HS port.
+  #if SOCFPGA_HCD_DWC3
+  // Configure the FPGA fabric from core.rbf on the SD card before any USB init,
+  // as in samples/usb3 (needed in HPS first boot flow)
+  extern void board_load_bitstream(void);
+  board_load_bitstream();
+  #endif
+
+  #if SOCFPGA_HCD_DWC2
+  if (!tusb_init(BOARD_TUH_RHPORT, &host_init)) {
+    printf("Failed to init USB2 OTG port\r\n");
+  }
+  #endif
+  #if SOCFPGA_HCD_DWC3
+  // initialize host stack for usb3 SS port
+  if (!tusb_init(SOCFPGA_USB3_SS_PORT, &host_init)) {
+    printf("Error in initialising usb3 SS port\r\n");
+  } else {
+    // initialize host stack for usb3 HS port
+    if (!tusb_init(SOCFPGA_USB3_HS_PORT, &host_init)) {
+      printf("Error in initialising usb3 HS port\r\n");
+    } else {
+      printf("USB3.1 port initialized successfully\r\n");
+    }
+  }
+  #endif
+#else
   if (!tusb_init(BOARD_TUH_RHPORT, &host_init)) {
     printf("Failed to init USB Host Stack\r\n");
     vTaskSuspend(NULL);
   }
+#endif
 
   board_init_after_tusb();
 
@@ -112,6 +142,8 @@ static void usb_host_task(void *param) {
   while (1) {
     // put this thread to waiting state until there is new events
     tuh_task();
+
+
   }
 }
 

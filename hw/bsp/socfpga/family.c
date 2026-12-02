@@ -31,6 +31,46 @@ void __wrap_setbuf(FILE *fp, char *buf) {
   __real_setbuf(fp, buf);
 }
 
+//--------------------------------------------------------------------+
+// FPGA bitstream loading, same as samples/usb3/main.c. Configures the FPGA
+// fabric from core.rbf on the SD card; essential in HPS first boot flow.
+// Must be called from a task, before the USB3 ports are initialised.
+//--------------------------------------------------------------------+
+#if SOCFPGA_HCD_DWC3
+#include "FreeRTOS.h"
+#include "osal_log.h"
+#include "socfpga_mmc.h"
+#include "socfpga_fpga_manager.h"
+
+#define RBF_FILENAME "/core.rbf"
+
+// Needed by the SDK FreeRTOS+FAT port (ff_sddisk.c) for USB drives. Only the
+// SD card is used through it here; USB drives use the example's FatFs.
+
+void board_load_bitstream(void) {
+  uint32_t file_size;
+  uint8_t *rbf_ptr;
+
+  PRINT("Reading the rbf file from sdmmc");
+  rbf_ptr = mmc_read_file(SOURCE_SDMMC, RBF_FILENAME, &file_size);
+  if (rbf_ptr == NULL) {
+    ERROR("Unable to read bitstream from memory");
+    return;
+  }
+
+  PRINT("Starting fpga configuration");
+  if (load_fpga_bitstream(rbf_ptr, file_size) != 0) {
+    ERROR("Failed to load bitstream");
+    vPortFree(rbf_ptr);
+    return;
+  }
+
+  vPortFree(rbf_ptr);
+
+  PRINT("Loaded bitstream file successfully");
+}
+#endif
+
 void board_init(void) {
   interrupt_init_gic();
 
@@ -45,32 +85,15 @@ void board_led_write(bool state) {
   (void) state;
 }
 
-uint32_t board_button_read(void) {
-  return 0;
-}
-
 // Blocks until a byte is received. console_read() returns 0 on success, not a byte count.
 int board_uart_read(uint8_t *buf, int len) {
   (void) len;
   return (console_read(buf, 1) == 0) ? 1 : 0;
 }
 
-int board_uart_write(void const *buf, int len) {
-  return console_write((unsigned char *)(uintptr_t) buf, len);
-}
-
 int board_getchar(void) {
   uint8_t ch;
   return board_uart_read(&ch, 1) == 1 ? ch : -1;
-}
-
-void board_putchar(int c) {
-  uint8_t ch = (uint8_t) c;
-  (void) board_uart_write(&ch, 1);
-}
-
-uint32_t tusb_time_millis_api(void) {
-  return board_millis();
 }
 
 void vApplicationMallocFailedHook(void) {
@@ -81,13 +104,3 @@ void vApplicationMallocFailedHook(void) {
 void vApplicationIdleHook(void) {}
 
 void vApplicationTickHook(void) {}
-
-#if CFG_TUSB_OS == OPT_OS_NONE
-uint32_t board_millis(void) {
-  uint64_t counter;
-  uint64_t frequency;
-  __asm volatile("mrs %0, cntpct_el0" : "=r"(counter));
-  __asm volatile("mrs %0, cntfrq_el0" : "=r"(frequency));
-  return frequency ? (uint32_t) ((counter * 1000U) / frequency) : 0;
-}
-#endif

@@ -2920,7 +2920,9 @@ typedef union {
 TU_VERIFY_STATIC(sizeof(xhci_rsvd_reg_t) == sizeof(uint32_t), "incorrect size");
 
 /* xHCI capability and operational register map. */
-typedef struct TU_ATTR_PACKED {
+// Not packed: with -mstrict-align a packed struct is 1-byte aligned and GCC
+// splits each register access into byte accesses, which the xHCI ignores.
+typedef struct {
   volatile xhci_caplength_t  caplength;       // 0x0000
   volatile xhci_hcsparams1_t hcsparams1;      // 0x0004
   volatile xhci_hcsparams2_t hcsparams2;      // 0x0008
@@ -2960,8 +2962,8 @@ TU_VERIFY_STATIC(offsetof(xhci_regs_t, dcbaap_hi) == 0x0054, "incorrect register
 TU_VERIFY_STATIC(offsetof(xhci_regs_t, config) == 0x0058, "incorrect register offset");
 TU_VERIFY_STATIC(sizeof(xhci_regs_t) == 0x5c, "incorrect register map size");
 
-/* xHCI interrupter runtime register map. */
-typedef struct TU_ATTR_PACKED {
+/* xHCI interrupter runtime register map (not packed, see xhci_regs_t). */
+typedef struct {
   uint32_t reserved_00_1c[8]; // 0x0000..0x001c
   xhci_iman_t iman;           // 0x0020
   xhci_imod_t imod;           // 0x0024

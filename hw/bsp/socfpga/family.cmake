@@ -150,6 +150,51 @@ function(socfpga_add_sdk)
   target_sources(freertos_socfpga PRIVATE
     $<TARGET_OBJECTS:socfpga_drivers>)
   target_link_libraries(freertos_socfpga PUBLIC freertos_kernel)
+
+  if (SOCFPGA_HCD_DWC3)
+    # FreeRTOS+FAT, integrated as in the SDK top-level CMakeLists.txt. Used by
+    # family.c to load the FPGA bitstream from the SD card as in samples/usb3.
+    # The SDK port links agilex5-tinyusb; the example already builds the
+    # TinyUSB stack, so here it only provides the include paths.
+    add_library(agilex5-tinyusb INTERFACE)
+    target_compile_definitions(agilex5-tinyusb INTERFACE
+      CFG_TUSB_MCU=OPT_MCU_SOCFPGA
+      CFG_TUSB_OS=OPT_OS_FREERTOS
+    )
+    target_include_directories(agilex5-tinyusb INTERFACE
+      ${TINYUSB_TOP}/apps
+      ${TINYUSB_TOP}/src
+      ${TINYUSB_TOP}/src/class/msc
+    )
+
+    set(FREERTOS_PLUS_FAT_FETCH_FREERTOS "OFF" CACHE STRING "" FORCE)
+    set(FREERTOS_PLUS_FAT_TEST_CONFIGURATION "CUSTOM" CACHE STRING "" FORCE)
+    set(FREERTOS_PLUS_FAT_PORT "A_CUSTOM_PORT" CACHE STRING "" FORCE)
+
+    add_subdirectory(${SOCFPGA_SDK_SOURCE_DIR}/FreeRTOS/Fat-Fs/portable/SOCFPGA
+      ${CMAKE_BINARY_DIR}/socfpga-sdk/Fat-Fs-port)
+    add_subdirectory(${SOCFPGA_SDK_SOURCE_DIR}/FreeRTOS/Fat-Fs
+      ${CMAKE_BINARY_DIR}/socfpga-sdk/Fat-Fs EXCLUDE_FROM_ALL)
+    target_link_libraries(freertos_socfpga PUBLIC freertos_plus_fat freertos_plus_fat_port)
+
+    # The SDK port builds the SDK's own tinyusb/apps/msc_app.c, which targets
+    # the SDK's TinyUSB version. Use this TinyUSB's apps/msc_app.c instead.
+    get_target_property(SOCFPGA_FAT_PORT_SRCS freertos_plus_fat_port SOURCES)
+    list(TRANSFORM SOCFPGA_FAT_PORT_SRCS REPLACE
+      "^${FREERTOS_TOP_DIR}/tinyusb/apps/msc_app.c$" "${TINYUSB_TOP}/apps/msc_app.c")
+    set_property(TARGET freertos_plus_fat_port PROPERTY SOURCES ${SOCFPGA_FAT_PORT_SRCS})
+
+    # tinyusb/apps/msc_app.c (in freertos_plus_fat_port) also defines the MSC
+    # mount callbacks; rename them so they don't clash with the example's own.
+    target_compile_definitions(freertos_plus_fat_port PRIVATE
+      tuh_msc_mount_cb=apps_tuh_msc_mount_cb
+      tuh_msc_umount_cb=apps_tuh_msc_umount_cb
+    )
+    target_sources(freertos_socfpga PRIVATE
+      ${SOCFPGA_SDK_SOURCE_DIR}/samples/common/socfpga_mmc.c)
+    target_include_directories(freertos_socfpga PUBLIC
+      ${SOCFPGA_SDK_SOURCE_DIR}/samples/common)
+  endif ()
 endfunction()
 
 if (TARGET socfpga_drivers)

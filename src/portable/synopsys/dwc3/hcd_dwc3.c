@@ -61,7 +61,7 @@ bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
 
   dwc3_gbl_regs_t* dwc3 = (dwc3_gbl_regs_t*) (uintptr_t) _dwc3_controller[0].reg_base;
 
-  dwc3_mcu_init(rhport);
+  TU_ASSERT(dwc3_mcu_init(rhport));
 
   const dwc3_ghwparams0_t ghwparams0 = {.value = dwc3->ghwparams0.value};
   const dwc3_ghwparams1_t ghwparams1 = {.value = dwc3->ghwparams1.value};

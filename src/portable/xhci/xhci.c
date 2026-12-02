@@ -446,7 +446,9 @@ bool hcd_edpt_xfer(uint8_t rhport, uint8_t daddr, uint8_t ep_addr, uint8_t * buf
   {
     if( dir == TUSB_DIR_IN )
     {
-      (void) hcd_dcache_invalidate(buffer, buflen);
+      // write back first: a plain invalidate would discard dirty data sharing a cache line
+      // with an unaligned buffer (e.g. FatFs fields next to fs->win)
+      (void) hcd_dcache_clean_invalidate(buffer, buflen);
     }
     else
     {
