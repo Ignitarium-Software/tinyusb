@@ -24,8 +24,8 @@
  * This file is part of the TinyUSB stack.
  */
 
-#ifndef DWC3_SOCFPGA_H_
-#define DWC3_SOCFPGA_H_
+#ifndef TUSB_DWC3_SOCFPGA_H_
+#define TUSB_DWC3_SOCFPGA_H_
 
 #include <stdint.h>
 
@@ -35,17 +35,16 @@ extern "C" {
 
 #if CFG_TUSB_MCU == OPT_MCU_SOCFPGA
   #define SOCFPGA_DWC3_REG_BASE     (0x1100C100U)
-  #define OTG_HS_IRQn               126 // IRQ num for USB1 = 126
+  #define SOCFPGA_DWC3_IRQn         126 // USB1 (USB3.1) interrupt
   #include "socfpga_rst_mngr.h"
   #include "socfpga_cache.h"
 #else
   #error "Unsupported MCUs"
 #endif
 
-// On STM32 for consistency we associate
-// - Port0 to OTG_FS, and Port1 to OTG_HS
+// One controller (USB1) serving the USB3.1 SS and HS rhports
 static const dwc3_controller_t _dwc3_controller[] = {
-    { .reg_base = SOCFPGA_DWC3_REG_BASE, .irqnum = OTG_HS_IRQn, },
+    { .reg_base = SOCFPGA_DWC3_REG_BASE, .irqnum = SOCFPGA_DWC3_IRQn },
 };
 
 //------------- DCache -------------//
@@ -136,7 +135,7 @@ TU_ATTR_ALWAYS_INLINE static inline bool dwc3_mcu_init(uint8_t rhport) {
     return false;
   }
   return true;
-} 
+}
 
 #ifdef __cplusplus
 }

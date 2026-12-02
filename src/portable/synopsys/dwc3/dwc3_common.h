@@ -5,7 +5,6 @@
 
 #include "common/tusb_common.h"
 #include "dwc3_type.h"
-#include "osal_log.h"
 
 #if TU_CHECK_MCU(OPT_MCU_SOCFPGA)
   #include "dwc3_socfpga.h"
@@ -28,8 +27,9 @@
 #define DWC3_GHWPARAMS0_MODE_HOST      (1U) /* !< DWC3 Core is in host mode*/
 #define DWC3_GHWPARAMS0_MODE_DRD       (2U) /* !< DWC3 Core is in DRD mode*/
 
-TU_ATTR_ALWAYS_INLINE static inline dwc3_gbl_regs_t* DWC2_REG(uint8_t rhport) {
-  return (dwc3_gbl_regs_t*)_dwc3_controller[rhport].reg_base;
+// One DWC3 controller serves both USB3.1 rhports (SS and HS)
+TU_ATTR_ALWAYS_INLINE static inline dwc3_gbl_regs_t* DWC3_REG(void) {
+  return (dwc3_gbl_regs_t*) _dwc3_controller[0].reg_base;
 }
 
 #endif

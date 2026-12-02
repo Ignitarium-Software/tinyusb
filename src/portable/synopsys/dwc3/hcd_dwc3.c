@@ -26,7 +26,7 @@
 
 #include "tusb_option.h"
 
-#if CFG_TUH_ENABLED && defined(TUP_USBIP_DWC2) && !CFG_TUH_MAX3421
+#if CFG_TUH_ENABLED && defined(TUP_USBIP_DWC3)
 
 #include "host/hcd.h"
 #include "host/usbh.h"
@@ -51,15 +51,17 @@ bool hcd_dcache_clean_invalidate(void const* addr, uint32_t data_size) {
 // Controller API
 //--------------------------------------------------------------------+
 
-// Initialize controller to host mode
+// Initialize controller to host mode. The USB3.1 SS and HS rhports share one DWC3/xHCI
+// controller, so it is initialized by the first rhport and the other one only reuses it.
 bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
-
+  static bool initialized = false;
   (void) rh_init;
 
-  if (rhport == 1)
+  if (initialized) {
     return true;
+  }
 
-  dwc3_gbl_regs_t* dwc3 = (dwc3_gbl_regs_t*) (uintptr_t) _dwc3_controller[0].reg_base;
+  dwc3_gbl_regs_t* dwc3 = DWC3_REG();
 
   TU_ASSERT(dwc3_mcu_init(rhport));
 
@@ -69,15 +71,15 @@ bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
 
   switch (ghwparams3.ghwparams3_1_0) {
     case DWC3_SS_PHY_3_0:
-      INFO("Device supportes USB 3.0 Only");
+      TU_LOG2("DWC3: USB 3.0 PHY\r\n");
       break;
 
     case DWC3_SS_PHY_3_1:
-      INFO("Device supportes USB 3.1 Gen1");
+      TU_LOG2("DWC3: USB 3.1 Gen1 PHY\r\n");
       break;
 
     default:
-      INFO("Device does not support USB3.1");
+      TU_LOG2("DWC3: no SuperSpeed PHY\r\n");
       break;
   }
 
@@ -127,6 +129,7 @@ bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
       gctl.prtcapdir = USB_MODE_HOST;
       dwc3->gctl.value = gctl.value;
 
+      // GCTL.CoreSoftReset is not self-clearing: hold the core in reset, then release it
       gctl.value = dwc3->gctl.value;
       gctl.coresoftreset = 1;
       dwc3->gctl.value = gctl.value;
@@ -151,29 +154,14 @@ bool hcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
       break;
 
     default:
-      ERROR("Unable to setup DWC3 in host mode");
+      TU_LOG1("DWC3: core does not support host mode\r\n");
       return false;
   }
 
-  if (xhci_init() == false)
-  {
-    ERROR("xHCI init failed !!!");
-    return false;
-  }
+  TU_ASSERT(xhci_init());
 
+  initialized = true;
   return true;
 }
 
-#if 0
-// Enable USB interrupt
-void hcd_int_enable (uint8_t rhport) {
-  dwc2_int_set(rhport, TUSB_ROLE_HOST, true);
-}
-
-// Disable USB interrupt
-void hcd_int_disable(uint8_t rhport) {
-  dwc2_int_set(rhport, TUSB_ROLE_HOST, false);
-}
-
-#endif
 #endif
