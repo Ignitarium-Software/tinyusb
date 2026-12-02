@@ -60,13 +60,6 @@ TU_ATTR_WEAK bool hcd_configure(uint8_t rhport, uint32_t cfg_id, const void* cfg
   return false;
 }
 
-// Optional: HCDs that must configure endpoint contexts from the whole configuration descriptor
-// (e.g. xHCI) override this. Others accept the configuration unchanged.
-TU_ATTR_WEAK bool hcd_parse_full_conf_descriptor(tusb_desc_configuration_t* desc_cfg, uint8_t rhport) {
-  (void) desc_cfg; (void) rhport;
-  return true;
-}
-
 TU_ATTR_WEAK void tuh_enum_descriptor_device_cb(uint8_t daddr, const tusb_desc_device_t *desc_device) {
   (void) daddr; (void) desc_device;
 }
@@ -1754,19 +1747,15 @@ static void process_enumeration(tuh_xfer_t* xfer) {
     case ENUM_SET_CONFIG: {
       uint8_t config_idx = (uint8_t) tu_le16toh(xfer->setup->wIndex);
       if (tuh_enum_descriptor_configuration_cb(daddr, config_idx, (const tusb_desc_configuration_t*) _usbh_epbuf.ctrl)) {
-        //For xHCI controller, endpoint descriptor needs to be passed to xHCI structures explicitly
-        const uint8_t rhport = usbh_get_rhport(daddr);
-        TU_ASSERT(hcd_parse_full_conf_descriptor((tusb_desc_configuration_t*) _usbh_epbuf.ctrl, rhport),);
         TU_ASSERT(tuh_configuration_set(daddr, config_idx+1, process_enumeration, ENUM_CONFIG_DRIVER),);
-        break;
       } else {
         config_idx++;
         TU_ASSERT(config_idx < dev->bNumConfigurations,);
         TU_LOG_USBH("Get Configuration[%u] Descriptor (9 bytes)\r\n", config_idx);
         TU_ASSERT(tuh_descriptor_get_configuration(daddr, config_idx, _usbh_epbuf.ctrl, 9,
                                                    process_enumeration, ENUM_GET_FULL_CONFIG_DESC),);
-        break;
       }
+      break;
     }
 
     case ENUM_CONFIG_DRIVER: {

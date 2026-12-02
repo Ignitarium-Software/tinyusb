@@ -230,10 +230,13 @@ int init_input_device_context(struct xhci_data *xhci_ptr);
 int alloc_dcbaa(struct xhci_data *xhci_ptr);
 
 /**
- * @brief update xhci slot context data structure
+ * @brief update the input context for a Configure Endpoint command that adds
+ *        one endpoint: select the slot context and the endpoint, and raise
+ *        Context Entries to cover it
  * @param[in]  xhci_ptr -  reference of xhci hcd controller
+ * @param[in]  ep_dci -  device context index of the endpoint being added
  */
-void update_xhc_slot_context(struct xhci_data *xhci_ptr);
+void update_xhc_slot_context(struct xhci_data *xhci_ptr, uint8_t ep_dci);
 
 /**
  * @brief  initialize endpoint context data structure

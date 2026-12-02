@@ -60,11 +60,9 @@ void tuh_hcd_multi_log(void) {
       TU_LOG2("  rhport %u: none\r\n", i);
       continue;
     }
-    TU_LOG2("  rhport %u: %s  configure=%s deinit=%s frame_number=%s edpt_close=%s abort=%s clear_stall=%s"
-            " parse_conf=%s\r\n",
+    TU_LOG2("  rhport %u: %s  configure=%s deinit=%s frame_number=%s edpt_close=%s abort=%s clear_stall=%s\r\n",
             i, d->name, _HCD_OP_STR(d, configure), _HCD_OP_STR(d, deinit), _HCD_OP_STR(d, frame_number),
-            _HCD_OP_STR(d, edpt_close), _HCD_OP_STR(d, edpt_abort_xfer), _HCD_OP_STR(d, edpt_clear_stall),
-            _HCD_OP_STR(d, parse_full_conf_descriptor));
+            _HCD_OP_STR(d, edpt_close), _HCD_OP_STR(d, edpt_abort_xfer), _HCD_OP_STR(d, edpt_clear_stall));
   }
   #undef _HCD_OP_STR
 #endif
@@ -174,11 +172,6 @@ bool hcd_setup_send(uint8_t rhport, uint8_t daddr, uint8_t const setup_packet[8]
 bool hcd_edpt_clear_stall(uint8_t rhport, uint8_t daddr, uint8_t ep_addr) {
   HCD_DRV_OR_RETURN(drv, rhport, false);
   return drv->edpt_clear_stall ? drv->edpt_clear_stall(rhport, daddr, ep_addr) : false;
-}
-
-bool hcd_parse_full_conf_descriptor(tusb_desc_configuration_t* desc_cfg, uint8_t rhport) {
-  HCD_DRV_OR_RETURN(drv, rhport, false);
-  return drv->parse_full_conf_descriptor ? drv->parse_full_conf_descriptor(desc_cfg, rhport) : true;
 }
 
 #endif

@@ -340,27 +340,13 @@ void hcd_device_close(uint8_t rhport, uint8_t dev_addr) {
 //--------------------------------------------------------------------+
 // Endpoints API
 //--------------------------------------------------------------------+
-static void hcd_xhci_set_configuration(void) {
-  update_xhc_slot_context(&xhci_handle);
-
-  init_xhc_endpoint_context(&xhci_handle, BULK_OUT);
-
-  init_xhc_endpoint_context(&xhci_handle, BULK_IN);
-
-  configure_endpoint(&xhci_handle);
-
-  if (wait_for_command_completion_event(&xhci_handle,
-          CONFIGURE_ENDPOINT_CMD) != 0) {
-    return;
-  }
-}
-
 bool hcd_setup_send(uint8_t rhport, uint8_t daddr, uint8_t const setup_packet[8]) {
   (void)rhport;
   memcpy(&ctrl_req, &setup_packet[0], sizeof(ctrl_req));
 
+  // From SET_CONFIGURATION on, requests without a data stage are sent to the device
+  // (the bulk endpoints are added later, in hcd_edpt_open())
   if ((tusb_request_code_t) setup_packet[1] == TUSB_REQ_SET_CONFIGURATION) {
-    hcd_xhci_set_configuration();
     usb_set_config = 1;
   }
 
@@ -372,12 +358,41 @@ bool hcd_setup_send(uint8_t rhport, uint8_t daddr, uint8_t const setup_packet[8]
   return true;
 }
 
+// Called by the class drivers (e.g. msch_open() via tuh_edpt_open()) for each endpoint of
+// the configuration. Adds the endpoint to the device slot with a Configure Endpoint command.
 bool hcd_edpt_open(uint8_t rhport, uint8_t daddr, tusb_desc_endpoint_t const *ep_desc) {
   (void) rhport;
   (void) daddr;
-  (void) ep_desc;
 
-  return true;
+  const uint8_t ep_addr = ep_desc->bEndpointAddress;
+  usb_endpoint_descriptor_t xhci_ep_desc;
+
+  // EP0 is set up by the Address Device command
+  if (tu_edpt_number(ep_addr) == 0) {
+    return true;
+  }
+
+  // only bulk endpoints (mass storage) are supported
+  if (ep_desc->bmAttributes.xfer != TUSB_XFER_BULK) {
+    TU_LOG1("xHCI: endpoint 0x%02x: only bulk endpoints are supported\r\n", ep_addr);
+    return false;
+  }
+
+  xhci_ep_desc.bLength = ep_desc->bLength;
+  xhci_ep_desc.bDescriptorType = ep_desc->bDescriptorType;
+  xhci_ep_desc.bEndpointAddress = ep_addr;
+  (void) memcpy(&xhci_ep_desc.bmAttributes, &ep_desc->bmAttributes, sizeof(xhci_ep_desc.bmAttributes));
+  xhci_ep_desc.wMaxPacketSize = tu_edpt_packet_size(ep_desc);
+  xhci_ep_desc.bInterval = ep_desc->bInterval;
+
+  // set up the endpoint state and its transfer ring
+  TU_VERIFY(xhci_parse_endpoint_descriptor(&xhci_handle, &xhci_ep_desc) == 0);
+
+  update_xhc_slot_context(&xhci_handle, get_ep_dci(ep_addr));
+  init_xhc_endpoint_context(&xhci_handle, (tu_edpt_dir(ep_addr) == TUSB_DIR_IN) ? BULK_IN : BULK_OUT);
+  configure_endpoint(&xhci_handle);
+
+  return wait_for_command_completion_event(&xhci_handle, CONFIGURE_ENDPOINT_CMD) == 0;
 }
 
 bool hcd_edpt_xfer(uint8_t rhport, uint8_t daddr, uint8_t ep_addr, uint8_t * buffer, uint32_t buflen) {
@@ -528,84 +543,6 @@ void hcd_int_handler(uint8_t rhport, bool in_isr) {
       break;
   }
 
-}
-
-bool hcd_parse_full_conf_descriptor(tusb_desc_configuration_t *desc_cfg, uint8_t rhport) {
-  (void) rhport;
-  const uint8_t usb_speed = xhci_handle.dev_data.dev_speed;
-
-  uint16_t const total_len = tu_le16toh(desc_cfg->wTotalLength);
-  uint8_t const *desc_end = ((uint8_t const*) desc_cfg) + total_len;
-  uint8_t const *p_desc = tu_desc_next(desc_cfg);
-  uint8_t assoc_itf_count = 1;
-  uint32_t err_flag = 0U;
-
-  usb_endpoint_descriptor_t xhci_ep_desc;
-
-  TU_LOG2("Parsing Complete Configuration Descriptors\r\n");
-
-  while (p_desc < desc_end) {
-    TU_ASSERT(TUSB_DESC_INTERFACE == tu_desc_type(p_desc));
-
-    tusb_desc_interface_t const *desc_itf =
-            (tusb_desc_interface_t const*) (uintptr_t) p_desc;
-
-    /* Check if the device belongs to MSC */
-    if (desc_itf->bInterfaceClass != 8) {
-      TU_LOG1("Device does not support MSC\r\n");
-      TU_LOG1("Enumeration process completed\r\n");
-      return false;
-    }
-
-    uint16_t const drv_len = tu_desc_get_interface_total_len(desc_itf,
-            assoc_itf_count, (uint16_t) (desc_end - p_desc));
-
-    tusb_desc_endpoint_t const *ep_desc =
-            (tusb_desc_endpoint_t const*) (uintptr_t) tu_desc_next(
-            desc_itf);
-
-    for (int i = 0; i < 2; i++) {
-      TU_ASSERT(TUSB_DESC_ENDPOINT == ep_desc->bDescriptorType &&
-              TUSB_XFER_BULK == ep_desc->bmAttributes.xfer);
-
-      xhci_ep_desc.bLength = ep_desc->bLength;
-      xhci_ep_desc.bDescriptorType = ep_desc->bDescriptorType;
-      xhci_ep_desc.bEndpointAddress = ep_desc->bEndpointAddress;
-      (void) memcpy(&xhci_ep_desc.bmAttributes, &ep_desc->bmAttributes,
-              sizeof(xhci_ep_desc.bmAttributes));
-      xhci_ep_desc.wMaxPacketSize = ep_desc->wMaxPacketSize;
-      xhci_ep_desc.bInterval = ep_desc->bInterval;
-
-      /* USB3.0 Mode */
-      if (usb_speed == XHCI_SPEED_SS) {
-        ep_desc =
-                (tusb_desc_endpoint_t const*) (uintptr_t) tu_desc_next(
-                ep_desc);
-
-        ep_desc =
-                (tusb_desc_endpoint_t const*) (uintptr_t) tu_desc_next(
-                ep_desc);
-      } else {
-        ep_desc =
-                (tusb_desc_endpoint_t const*) (uintptr_t) tu_desc_next(
-                ep_desc);
-      }
-
-      if (xhci_parse_endpoint_descriptor(&xhci_handle, &xhci_ep_desc) != 0) {
-        TU_LOG1("Failed to parse endpoint descriptor\r\n");
-        return false;
-      }
-      err_flag = 1U;
-    }
-
-    p_desc += drv_len;
-  }
-
-  if (err_flag == 0U) {
-    return false;
-  }
-
-  return true;
 }
 
 #endif

@@ -179,10 +179,6 @@ bool hcd_setup_send(uint8_t rhport, uint8_t daddr, uint8_t const setup_packet[8]
 // clear stall, data toggle is also reset to DATA0
 bool hcd_edpt_clear_stall(uint8_t rhport, uint8_t dev_addr, uint8_t ep_addr);
 
-// [optional] configure endpoints from the full configuration descriptor before SET_CONFIGURATION
-// completes (needed by xHCI). Default (weak, in usbh.c) returns true.
-bool hcd_parse_full_conf_descriptor(tusb_desc_configuration_t *desc_cfg, uint8_t rhport);
-
 //--------------------------------------------------------------------+
 // Multiple HCD support (CFG_TUH_HCD_MULTI), see host/hcd_rename.h
 //--------------------------------------------------------------------+
@@ -208,7 +204,6 @@ typedef struct {
   bool     (*edpt_abort_xfer)(uint8_t, uint8_t, uint8_t);               // optional
   bool     (*setup_send)(uint8_t, uint8_t, uint8_t const[8]);
   bool     (*edpt_clear_stall)(uint8_t, uint8_t, uint8_t);              // optional
-  bool     (*parse_full_conf_descriptor)(tusb_desc_configuration_t*, uint8_t); // optional
 } hcd_driver_t;
 
 // Per-rhport driver table, provided by the application/BSP (NULL for unused rhports)
@@ -235,8 +230,7 @@ extern hcd_driver_t const* const tuh_hcd_drivers[CFG_TUH_HCD_MULTI_COUNT];
   bool _TUH_HCD_FN(_n, edpt_xfer)(uint8_t rhport, uint8_t daddr, uint8_t ep_addr, uint8_t* buffer, uint32_t buflen); \
   TU_ATTR_WEAK bool _TUH_HCD_FN(_n, edpt_abort_xfer)(uint8_t rhport, uint8_t daddr, uint8_t ep_addr); \
   bool _TUH_HCD_FN(_n, setup_send)(uint8_t rhport, uint8_t daddr, uint8_t const setup_packet[8]); \
-  TU_ATTR_WEAK bool _TUH_HCD_FN(_n, edpt_clear_stall)(uint8_t rhport, uint8_t daddr, uint8_t ep_addr); \
-  TU_ATTR_WEAK bool _TUH_HCD_FN(_n, parse_full_conf_descriptor)(tusb_desc_configuration_t* desc_cfg, uint8_t rhport)
+  TU_ATTR_WEAK bool _TUH_HCD_FN(_n, edpt_clear_stall)(uint8_t rhport, uint8_t daddr, uint8_t ep_addr)
 
 // Defines `hcd_driver_t const hcd_<_n>_driver` with every op of driver _n (use in BSP/application only)
 #define TUH_HCD_DRIVER_DEFINE(_n) \
@@ -261,7 +255,6 @@ extern hcd_driver_t const* const tuh_hcd_drivers[CFG_TUH_HCD_MULTI_COUNT];
     .edpt_abort_xfer            = _TUH_HCD_FN(_n, edpt_abort_xfer), \
     .setup_send                 = _TUH_HCD_FN(_n, setup_send), \
     .edpt_clear_stall           = _TUH_HCD_FN(_n, edpt_clear_stall), \
-    .parse_full_conf_descriptor = _TUH_HCD_FN(_n, parse_full_conf_descriptor), \
   }
 
 // Log every rhport entry and which optional ops are present (CFG_TUSB_DEBUG >= 2)

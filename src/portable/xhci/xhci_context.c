@@ -301,16 +301,16 @@ void update_dcbaa_entry(struct xhci_data *xhci_ptr) {
   hcd_dcache_clean(&xhci_ptr->dcbaa->dev_context_ptrs[slotid], sizeof(uint64_t));
 }
 
-void update_xhc_slot_context(struct xhci_data *xhci_ptr) {
-  const uint8_t dci_bulk_in = get_ep_dci(xhci_ptr->msc_eps.ep_in.ep_addr);
-  const uint8_t dci_bulk_out = get_ep_dci(xhci_ptr->msc_eps.ep_out.ep_addr);
-  const uint8_t context_entry_val = (dci_bulk_in > dci_bulk_out)
-          ? dci_bulk_in : dci_bulk_out;
+void update_xhc_slot_context(struct xhci_data *xhci_ptr, uint8_t ep_dci) {
+  /* Context Entries: index of the last valid endpoint context in the slot */
+  const uint8_t cur_entries = (uint8_t) ((xhci_ptr->ip_ctx->xs_context.xsc_info1 >>
+          SLOT_CONTEXT_ENTRIES_POS) & 0x1FU);
+  const uint8_t context_entry_val = (ep_dci > cur_entries) ? ep_dci : cur_entries;
   uint64_t add_flags = 0UL;
 
+  /* add the slot context and only the endpoint being opened */
   add_flags |= (DCI_SLOT_CONTEXT << SLOT_CONTEXT_POS);
-  add_flags |= (uint64_t)(1UL) << (dci_bulk_out);
-  add_flags |= (uint64_t)1UL << (dci_bulk_in);
+  add_flags |= (uint64_t)1UL << ep_dci;
 
   xhci_ptr->ip_ctx->xi_context.xic_context_flags = (add_flags << 32);
 

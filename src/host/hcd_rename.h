@@ -48,8 +48,8 @@
  *        };
  *     The table is indexed by rhport; one driver may serve several rhports. Unused rhports are NULL.
  *
- * Optional ops (configure, deinit, frame_number, edpt_close, edpt_abort_xfer, edpt_clear_stall,
- * parse_full_conf_descriptor) are declared weak by TUH_HCD_DRIVER_DEFINE(); an op a driver does not
+ * Optional ops (configure, deinit, frame_number, edpt_close, edpt_abort_xfer, edpt_clear_stall)
+ * are declared weak by TUH_HCD_DRIVER_DEFINE(); an op a driver does not
  * implement resolves to NULL in its table, and hcd_multi.c returns the same default as the weak stub
  * in usbh.c. The weak declarations live in the table TU only, so driver definitions stay strong.
  *
@@ -102,7 +102,6 @@
 #define hcd_edpt_abort_xfer             TUH_HCD_SYM(edpt_abort_xfer)
 #define hcd_setup_send                  TUH_HCD_SYM(setup_send)
 #define hcd_edpt_clear_stall            TUH_HCD_SYM(edpt_clear_stall)
-#define hcd_parse_full_conf_descriptor  TUH_HCD_SYM(parse_full_conf_descriptor)
 
 // Per-driver globals that would clash
 #define _hcd_data                       _TUH_HCD_XCAT(_hcd, TUH_HCD_NAME, data)
