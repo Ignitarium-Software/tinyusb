@@ -622,6 +622,10 @@ uint16_t msch_open(uint8_t rhport, uint8_t dev_addr, const tusb_desc_interface_t
       ep_out = ep;
     }
     p_desc = tu_desc_next(p_desc);
+    // SuperSpeed: skip the endpoint companion descriptor that follows each endpoint
+    if (tu_desc_in_bounds(p_desc, desc_end) && tu_desc_type(p_desc) == TUSB_DESC_SUPERSPEED_ENDPOINT_COMPANION) {
+      p_desc = tu_desc_next(p_desc);
+    }
   }
   TU_ASSERT(ep_in != NULL && ep_out != NULL, 0);
   const uint16_t ep_in_mps = tu_edpt_packet_size(ep_in);
@@ -631,7 +635,7 @@ uint16_t msch_open(uint8_t rhport, uint8_t dev_addr, const tusb_desc_interface_t
   // the endpoint buffer would write past it. Failing here leaves the interface unopened, so the device is not mounted;
   // its other interfaces still open
   TU_ASSERT(ep_in_mps > 0, 0);
-  TU_ASSERT(TUH_VALIDATE_BASIC(ep_in_mps <= TUH_EPSIZE_BULK_MAX && (!MSCH_BOUNCE || (ep_in_mps & (ep_in_mps - 1u)) == 0)),
+  TU_ASSERT(TUH_VALIDATE_BASIC(ep_in_mps <= TUH_EPSIZE_BULK_MAX && (!MSCH_BOUNCE || tu_is_power_of_two(ep_in_mps))),
             0);
 
   // open in descriptor order: OUT-first devices opened IN first stalled their first READ10 on the

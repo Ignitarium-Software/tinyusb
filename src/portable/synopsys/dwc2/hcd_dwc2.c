@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: Copyright (c) 2024 Ha Thach (tinyusb.org)
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Altera Corporation
  * SPDX-License-Identifier: MIT
  *
  * This file is part of the TinyUSB stack.
@@ -581,8 +582,7 @@ TU_ATTR_ALWAYS_INLINE static inline bool park_is_csplit(const hcd_xfer_t* xfer) 
 // An aborted or closing control/bulk split in DMA mode (the caller's check) whose start-split the TT took runs its
 // complete-split to a result before the channel retires, see abort_csplit_rearm(). Not for an IN one whose MPS
 // _hcd_abort_rx cannot take: that one retires at its next halt.
-static bool abort_csplit_ok(const hcd_xfer_t* xfer, const dwc2_channel_t* channel, uint32_t hcchar) {
-  (void) xfer;
+static bool abort_csplit_ok(const dwc2_channel_t* channel, uint32_t hcchar) {
   const dwc2_channel_char_t hcchar_bm = {.value = hcchar};
   if (0 == (channel->hcsplt & HCSPLT_SPLITEN) || channel_is_periodic(hcchar)) {
     return false;
@@ -595,7 +595,7 @@ static bool abort_csplit_ok(const hcd_xfer_t* xfer, const dwc2_channel_t* channe
 static bool abort_csplit_rearm(dwc2_regs_t* dwc2, uint8_t ch_id, uint32_t hcchar, uint32_t hcint) {
   hcd_xfer_t*     xfer    = &_hcd_data.xfer[ch_id];
   dwc2_channel_t* channel = &dwc2->channel[ch_id];
-  if (!abort_csplit_ok(xfer, channel, hcchar)) {
+  if (!abort_csplit_ok(channel, hcchar)) {
     return false;
   }
   dwc2_channel_split_t hcsplt = {.value = channel->hcsplt};
@@ -1202,7 +1202,7 @@ static channel_teardown_t channel_teardown(dwc2_regs_t* dwc2, uint8_t ch_id, boo
   const bool      is_dma  = dma_host_enabled(dwc2);
 #if HCD_SPLIT && CFG_TUH_DWC2_DMA_ENABLE
   // an aborted or closing split parked for its complete-split keeps it, and its result retires the channel
-  if (is_dma && park_is_csplit(xfer) && abort_csplit_ok(xfer, channel, channel->hcchar)) {
+  if (is_dma && park_is_csplit(xfer) && abort_csplit_ok(channel, channel->hcchar)) {
     if (closing) {
       xfer->closing = 1;
     } else {
@@ -1939,6 +1939,9 @@ static bool channel_xfer_start(dwc2_regs_t* dwc2, uint8_t ch_id, bool defer_peri
     channel->hcdma = (uintptr_t) dma_buf;
 
     if (hcchar_bm->ep_dir == TUSB_DIR_IN) {
+      // Write back dirty lines covering the buffer before the DMA starts, otherwise an eviction during the transfer
+      // overwrites the received data. The stale clean lines are dropped by the invalidate on completion.
+      hcd_dcache_clean(edpt->buffer, edpt->buflen);
       periodic_frame = channel_send_in_token(dwc2, channel, is_period, split_ss);
     } else {
 #if DWC2_LS_ONE_XACT_PER_FRAME
@@ -2127,7 +2130,7 @@ bool hcd_edpt_xfer(uint8_t rhport, uint8_t dev_addr, uint8_t ep_addr, uint8_t * 
   }
 #endif
 
-#if CFG_TUH_DWC2_DMA_ENABLE
+#if CFG_TUSB_DEBUG && CFG_TUH_DWC2_DMA_ENABLE
   // Buffer DMA writes a full IN packet whatever the transfer has left: one that is not whole packets is not guaranteed,
   // a device answering more than asked writes past the buffer (TUP_HCD_EDPT_IN_WHOLE_PACKET). A control IN cannot be
   // checked here: its buffer must hold wLength rounded up to 64 bytes (TUH_CTRL_BUFSIZE)
@@ -2136,6 +2139,12 @@ bool hcd_edpt_xfer(uint8_t rhport, uint8_t dev_addr, uint8_t ep_addr, uint8_t * 
     TU_LOG1("  WARN: EP %02X IN transfer of %u bytes is not whole packets\r\n", ep_addr, buflen);
   }
 #endif
+
+  if (CFG_TUH_MEM_DCACHE_ENABLE && ep_dir == TUSB_DIR_IN && buflen > 0 && dma_host_enabled(dwc2)) {
+    // drop dirty lines so they are not evicted during DMA and overwrite received data.
+    // buffer must be cache-line aligned and padded, so no other data shares these lines
+    hcd_dcache_invalidate(buffer, buflen);
+  }
 
   edpt->buffer = buffer;
   edpt->buflen = buflen;
